@@ -1,5 +1,6 @@
 import React from 'react';
 import type { User, UserRole } from '@/types/index';
+import { isFamily, rolesOf } from '@/utils/roles';
 import './UsersList.css';
 
 interface UsersListProps {
@@ -49,7 +50,7 @@ const UsersList: React.FC<UsersListProps> = ({
       familia: '#3498db',
       user: '#7f8c8d',
     };
-    return colors[role];
+    return colors[role] ?? '#7f8c8d';
   };
 
   const formatDate = (date: Date | undefined): string => {
@@ -113,7 +114,7 @@ const UsersList: React.FC<UsersListProps> = ({
                   onClick={() => onSelectUser(user)}
                 >
                   <td className="name-cell">
-                    <div className="user-avatar">{user.displayName[0]}</div>
+                    <div className="user-avatar">{user.displayName?.[0] ?? '?'}</div>
                     <div>
                       <div className="user-name">{user.displayName}</div>
                       <div className="user-id">{user.id}</div>
@@ -123,12 +124,16 @@ const UsersList: React.FC<UsersListProps> = ({
                     {getCredentialDisplay(user)}
                   </td>
                   <td>
-                    <span
-                      className="badge"
-                      style={{ backgroundColor: getRoleColor(user.role) }}
-                    >
-                      {roleLabels[user.role]}
-                    </span>
+                    {rolesOf(user).map(role => (
+                      <span
+                        key={role}
+                        className="badge"
+                        style={{ backgroundColor: getRoleColor(role) }}
+                      >
+                        {roleLabels[role] ?? role}
+                      </span>
+                    ))}
+                    {user.studentAccount && <span className="badge badge-muted">Cuenta del alumno</span>}
                   </td>
                   <td>
                     <span
@@ -138,6 +143,14 @@ const UsersList: React.FC<UsersListProps> = ({
                     >
                       {user.isEnabled ? '✓ Activo' : '✗ Inactivo'}
                     </span>
+                    {user.passwordChanged === false && (
+                      <span
+                        className="badge badge-initial-password"
+                        title="Todavía usa la contraseña asignada por administración"
+                      >
+                        Clave inicial
+                      </span>
+                    )}
                   </td>
                   <td className="date-cell">{formatDate(user.createdAt)}</td>
                   <td className="date-cell">{formatDate(user.updatedAt)}</td>
@@ -153,23 +166,28 @@ const UsersList: React.FC<UsersListProps> = ({
                     >
                       ✏️
                     </button>
-                    <button
-                      className="action-btn delete-btn"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (
-                          window.confirm(
-                            `¿Estás seguro de que quieres eliminar a ${user.displayName}?`
-                          )
-                        ) {
-                          onDeleteUser(user.id);
-                        }
-                      }}
-                      disabled={isLoading}
-                      title="Eliminar usuario"
-                    >
-                      🗑️
-                    </button>
+                    {isFamily(user) ? (
+                      <span
+                        className="action-hint"
+                        title="Las cuentas familiares se quitan desde Alumnos (desvincular tutor o eliminar alumno)"
+                      >
+                        —
+                      </span>
+                    ) : (
+                      <button
+                        className="action-btn delete-btn"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (window.confirm(`¿Eliminar a ${user.displayName}?`)) {
+                            onDeleteUser(user.id);
+                          }
+                        }}
+                        disabled={isLoading}
+                        title="Eliminar usuario"
+                      >
+                        🗑️
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}

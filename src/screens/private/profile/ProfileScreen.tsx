@@ -25,7 +25,7 @@ import { useProfileLogic } from './useProfileLogic';
 
 export const ProfileScreen = () => {
   const {
-    user, roleLabel, familyCourses,
+    user, roleLabel, familyCourses, familyOnly, canSwitchRole, switchRole,
     reportsOpen, setReportsOpen,
     deactivating, confirmDeactivation,
     biometricOpen, setBiometricOpen, biometricBusy, biometricPassword, setBiometricPassword, biometricStatus, openBiometrics, configureBiometrics,
@@ -106,6 +106,13 @@ export const ProfileScreen = () => {
               <Text style={styles.actionText}>Datos biométricos</Text>
               <Text style={styles.chevron} accessible={false}>›</Text>
             </TouchableOpacity>
+            {canSwitchRole && (
+              <TouchableOpacity style={styles.actionRow} accessibilityRole="button" accessibilityLabel="Cambiar de rol" onPress={switchRole}>
+                <Text style={styles.actionIcon} accessible={false}>⇄</Text>
+                <Text style={styles.actionText}>Cambiar de rol</Text>
+                <Text style={styles.chevron} accessible={false}>›</Text>
+              </TouchableOpacity>
+            )}
             <TouchableOpacity style={styles.actionRow} accessibilityRole="button" onPress={() => setReportsOpen(true)}>
               <Text style={styles.actionIcon} accessible={false}>!</Text>
               <Text style={styles.actionText}>{canManageReports(user?.role) ? 'Reportes de problemas' : 'Reportar problema'}</Text>
@@ -178,9 +185,9 @@ export const ProfileScreen = () => {
                   </TouchableOpacity>
                   <Text style={styles.infoLabel}>Nombre completo</Text>
                   <TextInput style={styles.input} value={form.displayName} onChangeText={displayName => setForm(current => ({ ...current, displayName }))} editable={!saving} maxLength={120} accessibilityLabel="Nombre completo" />
-                  <Text style={styles.infoLabel}>{user?.role === 'familia' ? 'Correo de contacto' : 'Correo electrónico de acceso'}</Text>
+                  <Text style={styles.infoLabel}>{familyOnly ? 'Correo de contacto' : 'Correo electrónico de acceso'}</Text>
                   <TextInput style={styles.input} value={form.email} onChangeText={email => setForm(current => ({ ...current, email }))} editable={!saving} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" accessibilityLabel="Correo electrónico" />
-                  {user?.role === 'familia' && <Text style={styles.helpText}>Tu acceso sigue siendo con DNI y contraseña.</Text>}
+                  {familyOnly && <Text style={styles.helpText}>Tu acceso sigue siendo con DNI y contraseña.</Text>}
                   <Text style={styles.infoLabel}>Nueva contraseña (opcional)</Text>
                   <View style={styles.passwordField}>
                     <TextInput style={[styles.input, styles.passwordInput]} value={form.password} onChangeText={password => setForm(current => ({ ...current, password }))} editable={!saving} secureTextEntry={!passwordVisibility.password} autoCapitalize="none" autoCorrect={false} maxLength={128} accessibilityLabel="Nueva contraseña" />

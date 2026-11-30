@@ -9,6 +9,7 @@ import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
 import { getMessaging } from 'firebase-admin/messaging';
+import { hasRole, MANAGER_ROLES, STAFF_ROLES } from './roles.js';
 
 // Inicializar Firebase Admin
 const app = initializeApp();
@@ -42,10 +43,21 @@ async function authenticatedSender(req: functions.https.Request, res: functions.
   catch { res.status(401).json({ error: 'Sesión inválida' }); return null; }
   const profile = await db.collection(COLLECTIONS.USERS).doc(uid).get();
   if (!profile.exists || profile.data()?.isEnabled !== true ||
-    !['admin', 'equipo directivo', 'representante legal', 'preceptor'].includes(profile.data()?.role)) {
+    !hasRole(profile.data(), STAFF_ROLES)) {
     res.status(403).json({ error: 'No tenés permiso para enviar mensajes' }); return null;
   }
   return uid;
+}
+
+
+/** Alumnos alcanzados por un envío: los que tienen alguna cuenta familiar entre los destinatarios. */
+async function targetStudentIdsFor(targetUserIds: string[] | null): Promise<string[]> {
+  const alumnos = await db.collection('alumnos').get();
+  if (!targetUserIds) return alumnos.docs.map(item => item.id);
+  const targets = new Set(targetUserIds);
+  return alumnos.docs
+    .filter(item => ((item.data().familyUserIds || []) as string[]).some(uid => targets.has(uid)))
+    .map(item => item.id);
 }
 
 /**
@@ -64,7 +76,7 @@ export const sendCommunicationToAll = functions.https.onRequest(
       const userId = await authenticatedSender(req, res);
       if (!userId) return;
       const actor = await db.collection(COLLECTIONS.USERS).doc(userId).get();
-      if (actor.data()?.role === 'preceptor') {
+      if (!hasRole(actor.data(), MANAGER_ROLES)) {
         res.status(403).json({ error: 'Los docentes solo pueden enviar a sus cursos asignados' });
         return;
       }
@@ -86,6 +98,7 @@ export const sendCommunicationToAll = functions.https.onRequest(
         cursoId: null,
         cursoLabel: null,
         targetUserIds: usersSnapshot.docs.map(user => user.id),
+        targetStudentIds: await targetStudentIdsFor(null),
         id: communicationRef.id,
         title,
         description: description || body,
@@ -218,7 +231,7 @@ export const sendCommunicationToUsers = functions.https.onRequest(
         return;
       }
       const actor = await db.collection(COLLECTIONS.USERS).doc(userId).get();
-      if (actor.data()?.role === 'preceptor') {
+      if (!hasRole(actor.data(), MANAGER_ROLES)) {
         if (!['inicial', 'primario', 'secundario'].includes(level) || !cursoId || cursoId.includes('/') || cursoId.startsWith('turno-')) {
           res.status(403).json({ error: 'Elegí uno de tus cursos asignados' }); return;
         }
@@ -250,6 +263,7 @@ export const sendCommunicationToUsers = functions.https.onRequest(
         cursoId,
         cursoLabel,
         targetUserIds: docs.map(user => user.id),
+        targetStudentIds: await targetStudentIdsFor(docs.map(user => user.id)),
         id: communicationRef.id,
         title,
         description: description || body,
@@ -366,7 +380,7 @@ export const sendClassroomToAll = functions.https.onRequest(
       const userId = await authenticatedSender(req, res);
       if (!userId) return;
       const actor = await db.collection(COLLECTIONS.USERS).doc(userId).get();
-      if (actor.data()?.role === 'preceptor') {
+      if (!hasRole(actor.data(), MANAGER_ROLES)) {
         res.status(403).json({ error: 'Los docentes solo pueden enviar a sus cursos asignados' });
         return;
       }
@@ -383,14 +397,16 @@ export const sendClassroomToAll = functions.https.onRequest(
 
       const usersSnapshot = await db.collection(COLLECTIONS.USERS).get();
 
+      const studentIds = await targetStudentIdsFor(null);
       await classroomRef.set({
         level: 'todos',
         cursoId: null,
         cursoLabel: null,
         targetUserIds: usersSnapshot.docs.map(user => user.id),
+        targetStudentIds: studentIds,
         id: classroomRef.id,
         dueDate: new Date(Date.now() + CLASSROOM_TASK_DAYS * 24 * 60 * 60 * 1000).toISOString(),
-        maxSubmissions: usersSnapshot.docs.length,
+        maxSubmissions: studentIds.length,
         submissionsCount: 0,
         title,
         description: description || body,
@@ -523,7 +539,7 @@ export const sendClassroomToUsers = functions.https.onRequest(
         return;
       }
       const actor = await db.collection(COLLECTIONS.USERS).doc(userId).get();
-      if (actor.data()?.role === 'preceptor') {
+      if (!hasRole(actor.data(), MANAGER_ROLES)) {
         if (!['inicial', 'primario', 'secundario'].includes(level) || !cursoId || cursoId.includes('/') || cursoId.startsWith('turno-')) {
           res.status(403).json({ error: 'Elegí uno de tus cursos asignados' }); return;
         }
@@ -550,14 +566,16 @@ export const sendClassroomToUsers = functions.https.onRequest(
 
       console.log('📝 Creando documento de comunicación...');
 
+      const studentIds = await targetStudentIdsFor(docs.map(user => user.id));
       await classroomRef.set({
         level,
         cursoId,
         cursoLabel,
         targetUserIds: docs.map(user => user.id),
+        targetStudentIds: studentIds,
         id: classroomRef.id,
         dueDate: new Date(Date.now() + CLASSROOM_TASK_DAYS * 24 * 60 * 60 * 1000).toISOString(),
-        maxSubmissions: docs.length,
+        maxSubmissions: studentIds.length,
         submissionsCount: 0,
         title,
         description: description || body,
@@ -679,6 +697,8 @@ export const healthCheck = functions.https.onRequest(
 );
 
 export { createManagedUser } from './createManagedUser.js';
+export { setUserRoles } from './setUserRoles.js';
+export { createFamily, updateStudent, linkTutor, unlinkTutor, deleteStudent, updateFamilyAccount } from './families.js';
 
 export { getLinkPreview } from "./getLinkPreview.js";
 

@@ -1,8 +1,6 @@
-import { getFunctions, httpsCallable } from 'firebase/functions';
 import {
   collection,
   doc,
-  setDoc,
   updateDoc,
   deleteDoc,
   getDoc,
@@ -11,8 +9,9 @@ import {
   where,
   Timestamp,
 } from 'firebase/firestore';
-import { auth, db } from './firebaseConfig';
-import type { User, CreateUserCredentials, UpdateUserData } from '@/types/index';
+import { db } from './firebaseConfig';
+import { callFunction } from './cloudFunctions';
+import type { User, CreateUserCredentials, UpdateUserData, UserRole } from '@/types/index';
 
 /**
  * Servicio de Usuarios para Admin Panel
@@ -22,71 +21,40 @@ import type { User, CreateUserCredentials, UpdateUserData } from '@/types/index'
 const USERS_COLLECTION = 'users';
 
 /**
- * Crear nuevo usuario
+ * Crear una cuenta del personal (admin, equipo directivo, representante legal, preceptor).
+ * Las reglas no permiten crear perfiles desde el cliente: la función `createManagedUser`
+ * crea Auth + Firestore sin cambiar la sesión del administrador.
+ * Las familias se crean con `createFamily` (familiesService).
  */
-export const createUser = async (
-  userId: string,
-  credentials: CreateUserCredentials
-): Promise<User> => {
+export const createUser = async (credentials: CreateUserCredentials): Promise<User> => {
+  if (credentials.roles.includes('familia')) {
+    throw new Error('Las familias se crean junto con su alumno.');
+  }
+  if (credentials.roles.length === 0) {
+    throw new Error('Elegí al menos un rol');
+  }
   try {
-    if (credentials.role !== 'familia') {
-      await auth.authStateReady();
-      if (!auth.currentUser) {
-        throw new Error('Esta sesión es del acceso anterior. Para crear cuentas por email, ingresá con el administrador habilitado en Firebase Auth. Tu cuenta existente no se elimina al cerrar sesión.');
-      }
-      // La función crea Auth + Firestore sin cambiar la sesión del administrador.
-      const createAccount = httpsCallable<CreateUserCredentials, User>(getFunctions(undefined, 'us-central1'), 'createManagedUser');
-      const result = await createAccount(credentials);
-      return result.data;
-    }
-    const now = new Date();
-
-    const userData: User = {
-      id: userId,
-      displayName: credentials.displayName,
-      role: credentials.role,
-      email: credentials.email,
-      dni: credentials.dni,
-      createdAt: now,
-      updatedAt: now,
-      enabledAt: credentials.isEnabled ? now : undefined,
-      pushTokens: [],
-      isEnabled: credentials.isEnabled ?? true,
+    const user = await callFunction<User>('createManagedUser', credentials);
+    if (!user?.id) throw new Error('Firebase devolvió una respuesta inesperada. Revisá la lista antes de reintentar.');
+    return {
+      ...user,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      pushTokens: user.pushTokens ?? [],
     };
-
-    // Construir documento sin valores undefined
-    const docData: any = {
-      id: userId,
-      displayName: credentials.displayName,
-      role: credentials.role,
-      createdAt: Timestamp.fromDate(now),
-      updatedAt: Timestamp.fromDate(now),
-      pushTokens: [],
-      isEnabled: credentials.isEnabled ?? true,
-    };
-
-    // Agregar email solo si existe
-    if (credentials.email) {
-      docData.email = credentials.email;
-    }
-
-    // Agregar DNI solo si existe
-    if (credentials.dni) {
-      docData.dni = credentials.dni;
-    }
-
-    // Agregar enabledAt solo si está habilitado
-    if (credentials.isEnabled) {
-      docData.enabledAt = Timestamp.fromDate(now);
-    }
-
-    await setDoc(doc(db, USERS_COLLECTION, userId), docData);
-
-    return userData;
   } catch (error: any) {
     console.error('❌ Error creating user:', error);
     throw new Error(error.message || 'Error creating user');
   }
+};
+
+/**
+ * Cambiar los roles de personal de una cuenta con email (`setUserRoles`).
+ * El servidor conserva `familia` si ya la tenía. Devuelve todos los roles resultantes.
+ */
+export const setUserRoles = async (userId: string, roles: UserRole[]): Promise<UserRole[]> => {
+  const result = await callFunction<{ roles: UserRole[] }>('setUserRoles', { userId, roles });
+  return Array.isArray(result?.roles) ? result.roles : roles;
 };
 
 /**

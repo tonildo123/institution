@@ -136,6 +136,14 @@ export const styles = StyleSheet.create({
     color: '#fff',
   },
 
+  familyNote: { fontSize: 13, color: '#666', lineHeight: 18, marginBottom: 16 },
+
+  // Familia (tutor): se muestra pero no se elige
+  roleButtonReadonly: { backgroundColor: '#18833414', borderColor: '#188334', borderStyle: 'dashed' },
+  roleButtonReadonlyText: { color: '#188334' },
+  roleDivider: { fontSize: 12, color: '#999', marginTop: 10, marginBottom: 6 },
+  roleHint: { fontSize: 12, color: '#666', lineHeight: 17, marginTop: 8 },
+
   toggleButton: {
     paddingHorizontal: 16,
     paddingVertical: 8,

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { hasRole, MANAGER_ROLES, rolesOf } from '@/utils/roles';
 import {
   deleteReportedImage,
   formatWhen,
@@ -134,7 +135,7 @@ const ImageReports = () => {
                 <dt>Reportó</dt><dd>{selected.reporterName} ({selected.reporterRole})</dd>
                 <dt>Fecha</dt><dd>{formatWhen(selected.createdAt)}</dd>
                 <dt>Motivo</dt><dd>{selected.reason || <span className="reports-muted">Sin motivo</span>}</dd>
-                <dt>Dueño de la imagen</dt><dd>{owner ? `${owner.displayName} (${owner.role})${owner.isEnabled ? '' : ' · bloqueado'}` : '—'}</dd>
+                <dt>Dueño de la imagen</dt><dd>{owner ? `${owner.displayName} (${rolesOf(owner).join(', ')})${owner.isEnabled ? '' : ' · bloqueado'}` : '—'}</dd>
               </dl>
 
               <label className="reports-field">
@@ -153,7 +154,7 @@ const ImageReports = () => {
                 <button
                   type="button"
                   className="reports-danger"
-                  disabled={busy || !owner || owner.role === 'admin' || owner.role === 'equipo directivo' || owner.role === 'representante legal'}
+                  disabled={busy || !owner || hasRole(owner, MANAGER_ROLES)}
                   onClick={toggleBlock}
                 >
                   {owner?.isEnabled === false ? 'Desbloquear usuario' : 'Bloquear usuario'}

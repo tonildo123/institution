@@ -1,10 +1,19 @@
 import { useState, useEffect, useCallback } from 'react';
-import type { User, CreateUserCredentials, UserRole, UpdateUserData } from '@/types/index';
+import type {
+  User,
+  CreateUserCredentials,
+  CreateFamilyInput,
+  UserRole,
+  UpdateUserData,
+} from '@/types/index';
 import * as usersService from '@/services/usersService';
+import * as familiesService from '@/services/familiesService';
+import { hasRole, isFamily, rolesOf, STAFF_ROLES } from '@/utils/roles';
 
 /**
  * Hook de lógica para gestión de usuarios
- * Maneja: listar, crear, editar, eliminar usuarios
+ * Maneja: listar, crear (personal y familias), editar, eliminar usuarios.
+ * Las acciones devuelven true si se completaron, para que la página cierre el formulario.
  */
 
 interface UseUsersReturn {
@@ -17,15 +26,21 @@ interface UseUsersReturn {
   filter: UserRole | 'all';
 
   // Acciones
-  loadUsers: () => Promise<void>;
-  createUser: (credentials: CreateUserCredentials) => Promise<void>;
-  updateUserData: (userId: string, data: UpdateUserData) => Promise<void>;
-  deleteUserData: (userId: string) => Promise<void>;
+  loadUsers: () => Promise<User[]>;
+  createUser: (credentials: CreateUserCredentials) => Promise<boolean>;
+  createFamily: (input: CreateFamilyInput) => Promise<boolean>;
+  updateUserData: (userId: string, data: UpdateUserData) => Promise<boolean>;
+  deleteUserData: (userId: string) => Promise<boolean>;
   selectUser: (user: User | null) => void;
   setFilter: (filter: UserRole | 'all') => void;
+  setError: (message: string | null) => void;
+  setSuccess: (message: string | null) => void;
   clearError: () => void;
   clearSuccess: () => void;
 }
+
+const namesOf = (ids: string[], users: User[]): string =>
+  ids.map(id => users.find(u => u.id === id)?.displayName ?? id).join(', ');
 
 export const useUsers = (): UseUsersReturn => {
   const [users, setUsers] = useState<User[]>([]);
@@ -35,134 +50,160 @@ export const useUsers = (): UseUsersReturn => {
   const [success, setSuccess] = useState<string | null>(null);
   const [filter, setFilter] = useState<UserRole | 'all'>('all');
 
-  // Cargar usuarios al montar el componente
-  useEffect(() => {
-    loadUsers();
-  }, []);
-
-  // Filtrar usuarios según el rol seleccionado
+  // Filtrar usuarios según el rol seleccionado (role puede ser texto o lista)
   const filteredUsers = filter === 'all'
     ? users
-    : users.filter(u => u.role === filter);
+    : users.filter(u => hasRole(u, [filter]));
 
   const clearError = useCallback(() => setError(null), []);
   const clearSuccess = useCallback(() => setSuccess(null), []);
 
-  const loadUsers = useCallback(async () => {
+  const loadUsers = useCallback(async (): Promise<User[]> => {
     try {
       setIsLoading(true);
       setError(null);
       const data = await usersService.getAllUsers();
       setUsers(data);
+      return data;
     } catch (err: any) {
-      setError(err.message || 'Error loading users');
+      setError(err.message || 'No se pudieron cargar los usuarios');
+      return [];
     } finally {
       setIsLoading(false);
     }
   }, []);
 
-  const createUser = useCallback(
-    async (credentials: CreateUserCredentials) => {
-      try {
-        setIsLoading(true);
-        setError(null);
+  // Cargar usuarios al montar el componente
+  useEffect(() => {
+    loadUsers();
+  }, [loadUsers]);
 
-        // Generar ID único (en producción, usar Firebase Admin SDK)
-        const userId = `user_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+  /** Personal (admin, equipo directivo, representante legal, preceptor) vía `createManagedUser`. */
+  const createUser = useCallback(async (credentials: CreateUserCredentials): Promise<boolean> => {
+    try {
+      setIsLoading(true);
+      setError(null);
 
-        // Verificar si email/dni ya existe
-        if (credentials.email) {
-          const existingByEmail = await usersService.getUserByEmail(credentials.email);
-          if (existingByEmail) {
-            throw new Error('Email already exists');
-          }
-        }
-
-        if (credentials.dni) {
-          const existingByDNI = await usersService.getUserByDNI(credentials.dni);
-          if (existingByDNI) {
-            throw new Error('DNI already exists');
-          }
-        }
-
-        // Crear usuario
-        const newUser = await usersService.createUser(userId, credentials);
-        setUsers([...users, newUser]);
-        setSuccess(`Usuario "${credentials.displayName}" creado exitosamente`);
-
-        // Limpiar mensaje de éxito después de 3 segundos
-        setTimeout(() => setSuccess(null), 3000);
-      } catch (err: any) {
-        setError(err.message || 'Error creating user');
-      } finally {
-        setIsLoading(false);
+      if (credentials.email) {
+        const existingByEmail = await usersService.getUserByEmail(credentials.email.trim().toLowerCase());
+        if (existingByEmail) throw new Error('Ya existe un usuario con ese email');
       }
-    },
-    [users]
-  );
 
-  const updateUserData = useCallback(
-    async (userId: string, data: UpdateUserData) => {
-      try {
-        setIsLoading(true);
-        setError(null);
+      const newUser = await usersService.createUser(credentials);
+      setUsers(current => [...current, newUser]);
+      setSuccess(`Usuario "${credentials.displayName}" creado`);
+      return true;
+    } catch (err: any) {
+      setError(err.message || 'No se pudo crear el usuario');
+      return false;
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
 
-        // Validar si email/dni ya existe en otro usuario
+  /** Alumno + tutores vía `createFamily`. Los tutores existentes (por DNI) se reutilizan. */
+  const createFamily = useCallback(async (input: CreateFamilyInput): Promise<boolean> => {
+    try {
+      setIsLoading(true);
+      setError(null);
+      const result = await familiesService.createFamily(input);
+      const fresh = await usersService.getAllUsers();
+      setUsers(fresh);
+
+      const parts = [`Alumno "${input.student.displayName}" creado.`];
+      if (result.createdUserIds.length > 0) {
+        parts.push(`Cuentas nuevas: ${namesOf(result.createdUserIds, fresh)}.`);
+      }
+      if (result.linkedUserIds.length > 0) {
+        parts.push(`Tutores que ya tenían cuenta (se vincularon, conservan su contraseña): ${namesOf(result.linkedUserIds, fresh)}.`);
+      }
+      setSuccess(parts.join(' '));
+      return true;
+    } catch (err: any) {
+      setError(err.message || 'No se pudo crear la familia');
+      return false;
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  const updateUserData = useCallback(async (userId: string, data: UpdateUserData): Promise<boolean> => {
+    const target = users.find(u => u.id === userId);
+    try {
+      setIsLoading(true);
+      setError(null);
+
+      if (isFamily(target) && !target?.email) {
+        // Familias (sin email): nunca escribir el perfil directo; nombre/DNI y contraseña van por Cloud Functions.
+        const changes: { displayName?: string; dni?: string } = {};
+        if (data.displayName !== undefined && data.displayName.trim() !== target?.displayName) {
+          changes.displayName = data.displayName.trim();
+        }
+        if (data.dni !== undefined && data.dni !== target?.dni) changes.dni = data.dni;
+        if (Object.keys(changes).length > 0) {
+          await familiesService.updateFamilyAccount(userId, changes);
+        }
+        if (data.password) {
+          await familiesService.setFamilyPassword(userId, data.password);
+        }
+        setUsers(current => current.map(u => (u.id === userId
+          ? { ...u, ...changes, ...(data.password ? { passwordChanged: false } : {}) }
+          : u)));
+      } else {
         if (data.email) {
           const existingByEmail = await usersService.getUserByEmail(data.email);
           if (existingByEmail && existingByEmail.id !== userId) {
-            throw new Error('Email already exists');
+            throw new Error('Ya existe un usuario con ese email');
           }
         }
+        const { password: _password, roles, ...profile } = data;
+        await usersService.updateUser(userId, profile);
+        setUsers(current => current.map(u => (u.id === userId ? { ...u, ...profile } : u)));
 
-        if (data.dni) {
-          const existingByDNI = await usersService.getUserByDNI(data.dni);
-          if (existingByDNI && existingByDNI.id !== userId) {
-            throw new Error('DNI already exists');
-          }
+        // Roles de personal: solo si cambiaron (el servidor conserva `familia`).
+        const currentStaff: UserRole[] = rolesOf(target).filter(role => STAFF_ROLES.includes(role));
+        const changed = roles !== undefined &&
+          (roles.length !== currentStaff.length || roles.some(role => !currentStaff.includes(role)));
+        if (changed) {
+          const next = await usersService.setUserRoles(userId, roles);
+          setUsers(current => current.map(u => (u.id === userId
+            ? { ...u, role: next.length === 1 ? next[0] : next }
+            : u)));
         }
-
-        await usersService.updateUser(userId, data);
-
-        // Actualizar estado local
-        setUsers(
-          users.map((u) => (u.id === userId ? { ...u, ...data } : u))
-        );
-        setSelectedUser(null);
-        setSuccess('Usuario actualizado exitosamente');
-
-        setTimeout(() => setSuccess(null), 3000);
-      } catch (err: any) {
-        setError(err.message || 'Error updating user');
-      } finally {
-        setIsLoading(false);
       }
-    },
-    [users]
-  );
 
-  const deleteUserData = useCallback(
-    async (userId: string) => {
-      try {
-        setIsLoading(true);
-        setError(null);
+      setSelectedUser(null);
+      setSuccess('Usuario actualizado');
+      return true;
+    } catch (err: any) {
+      setError(err.message || 'No se pudo actualizar el usuario');
+      return false;
+    } finally {
+      setIsLoading(false);
+    }
+  }, [users]);
 
-        const userToDelete = users.find(u => u.id === userId);
-        await usersService.deleteUser(userId);
-
-        setUsers(users.filter((u) => u.id !== userId));
-        setSelectedUser(null);
-        setSuccess(`Usuario "${userToDelete?.displayName}" eliminado exitosamente`);
-
-        setTimeout(() => setSuccess(null), 3000);
-      } catch (err: any) {
-        setError(err.message || 'Error deleting user');
-      } finally {
-        setIsLoading(false);
-      }
-    },
-    [users]
-  );
+  const deleteUserData = useCallback(async (userId: string): Promise<boolean> => {
+    const userToDelete = users.find(u => u.id === userId);
+    if (isFamily(userToDelete)) {
+      setError('Las cuentas familiares se quitan desde Alumnos: desvinculá el tutor o eliminá el alumno.');
+      return false;
+    }
+    try {
+      setIsLoading(true);
+      setError(null);
+      await usersService.deleteUser(userId);
+      setUsers(current => current.filter(u => u.id !== userId));
+      setSelectedUser(null);
+      setSuccess(`Usuario "${userToDelete?.displayName}" eliminado`);
+      return true;
+    } catch (err: any) {
+      setError(err.message || 'No se pudo eliminar el usuario');
+      return false;
+    } finally {
+      setIsLoading(false);
+    }
+  }, [users]);
 
   const selectUser = useCallback((user: User | null) => {
     setSelectedUser(user);
@@ -178,10 +219,13 @@ export const useUsers = (): UseUsersReturn => {
     filter,
     loadUsers,
     createUser,
+    createFamily,
     updateUserData,
-    deleteUserData: deleteUserData,
+    deleteUserData,
     selectUser,
     setFilter,
+    setError,
+    setSuccess,
     clearError,
     clearSuccess,
   };

@@ -14,7 +14,10 @@ import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/nativ
 import { useSelector } from 'react-redux';
 import { RootState } from '@/redux/store';
 import { getClassroom, deleteClassroom, updateClassroom, Classroom } from '@/services/firebase/classroom';
-import { ClassroomSubmission, getOwnSubmission, listSubmissions } from '@/services/firebase/classroomSubmissions';
+import { ClassroomSubmission, getStudentSubmission, listSubmissions } from '@/services/firebase/classroomSubmissions';
+import { getMyStudents } from '@/services/firebase/families';
+import { hasRole, MANAGER_ROLES } from '@/utils/roles';
+import { Student } from '@/types';
 import { SubmissionComposer } from './SubmissionComposer';
 import { MessageAttachments } from '@/components/MessageAttachments';
 import { BookIcon } from '@/components/BookIcon';
@@ -48,15 +51,22 @@ export const ClassroomDetailScreen = () => {
     }, [classroomId, user?.id])
   );
 
-  const [mySubmission, setMySubmission] = useState<ClassroomSubmission | null>(null);
+  // Familias: una entrega por cada hijo alcanzado por la tarea.
+  const isFamily = hasRole(user, ['familia']);
+  const [familyEntries, setFamilyEntries] = useState<{ student: Student; submission: ClassroomSubmission | null }[]>([]);
   const [submissions, setSubmissions] = useState<ClassroomSubmission[]>([]);
 
   const loadSubmissions = async (task: Classroom) => {
     if (!user?.id) return;
-    const manages = ['admin', 'equipo directivo', 'representante legal'].includes(user.role) || (user.role === 'preceptor' && task.sentBy === user.id);
+    const manages = hasRole(user, MANAGER_ROLES) || (hasRole(user, ['preceptor']) && task.sentBy === user.id);
     try {
-      if (user.role === 'familia') setMySubmission(await getOwnSubmission(classroomId, user.id));
-      else if (manages) setSubmissions(await listSubmissions(classroomId));
+      if (manages) setSubmissions(await listSubmissions(classroomId));
+      if (isFamily) {
+        const students = (await getMyStudents(user.id)).filter(student => task.targetStudentIds?.includes(student.id));
+        setFamilyEntries(await Promise.all(students.map(async student => ({
+          student, submission: await getStudentSubmission(classroomId, student.id),
+        }))));
+      }
     } catch (error) {
       console.error('❌ Error al cargar entregas:', error);
     }
@@ -79,7 +89,7 @@ export const ClassroomDetailScreen = () => {
   };
 
   const handleEdit = () => {
-    if ((user?.role !== 'admin' && user?.role !== 'equipo directivo' && user?.role !== 'representante legal') || !classroom) return;
+    if (!hasRole(user, MANAGER_ROLES) || !classroom) return;
     setEditTitle(classroom.title);
     setEditDescription(classroom.description);
     setShowEditModal(true);
@@ -113,8 +123,8 @@ export const ClassroomDetailScreen = () => {
   };
 
   const canDelete = Boolean(user && classroom && (
-    ['admin', 'equipo directivo', 'representante legal'].includes(user.role) ||
-    (user.role === 'preceptor' && classroom.sentBy === user.id)
+    hasRole(user, MANAGER_ROLES) ||
+    (hasRole(user, ['preceptor']) && classroom.sentBy === user.id)
   ));
 
   const handleDelete = () => {
@@ -223,24 +233,30 @@ export const ClassroomDetailScreen = () => {
           />
         </View>
 
-        {user?.role === 'familia' && (
-          mySubmission ? (
-            <View style={classroomStyles.detailCard}>
-              <Text style={classroomStyles.pill}>Tu entrega</Text>
-              <Text style={classroomStyles.detailDate}>Enviada el {new Date(mySubmission.createdAt).toLocaleDateString('es-AR')}</Text>
-              {Boolean(mySubmission.body) && <MessageText style={classroomStyles.detailText}>{mySubmission.body}</MessageText>}
-              <MessageAttachments data={mySubmission.data} reportSource={{ sourcePath: `classroom/${classroomId}/submissions/${mySubmission.id}`, ownerId: mySubmission.id }} />
+        {isFamily && familyEntries.map(({ student, submission }) => (
+          submission ? (
+            <View key={student.id} style={classroomStyles.detailCard}>
+              <Text style={classroomStyles.pill}>Entrega de {student.displayName}</Text>
+              <Text style={classroomStyles.detailDate}>
+                Enviada el {new Date(submission.createdAt).toLocaleDateString('es-AR')}
+                {submission.submittedByName ? ` por ${submission.submittedByName}` : ''}
+              </Text>
+              {Boolean(submission.body) && <MessageText style={classroomStyles.detailText}>{submission.body}</MessageText>}
+              <MessageAttachments data={submission.data} reportSource={{ sourcePath: `classroom/${classroomId}/submissions/${submission.id}`, ownerId: submission.id }} />
             </View>
           ) : classroom.dueDate && Date.now() > Date.parse(classroom.dueDate) ? (
-            <Text style={[classroomStyles.hint, { marginHorizontal: 16, marginTop: 16 }]}>El plazo para entregar esta tarea venció.</Text>
+            <Text key={student.id} style={[classroomStyles.hint, { marginHorizontal: 16, marginTop: 16 }]}>
+              El plazo para entregar esta tarea venció ({student.displayName}).
+            </Text>
           ) : (
-            <View style={classroomStyles.detailCard}>
-              <SubmissionComposer taskId={classroomId} onSubmitted={() => { void loadClassroom(); }} />
+            <View key={student.id} style={classroomStyles.detailCard}>
+              {familyEntries.length > 1 && <Text style={classroomStyles.pill}>Entrega de {student.displayName}</Text>}
+              <SubmissionComposer taskId={classroomId} studentId={student.id} onSubmitted={() => { void loadClassroom(); }} />
             </View>
           )
-        )}
+        ))}
 
-        {submissions.length > 0 || (user?.role !== 'familia' && classroom.maxSubmissions !== undefined) ? (
+        {submissions.length > 0 || (!isFamily && classroom.maxSubmissions !== undefined) ? (
           <View style={{ marginTop: 16 }}>
             <Text style={[classroomStyles.sectionLabel]}>ENTREGAS: {submissions.length} DE {classroom.maxSubmissions ?? submissions.length}</Text>
             {submissions.map(item => (

@@ -6,7 +6,7 @@ import type { MessageImage } from '@/services/messageImages';
 import { biometricAvailability, getBiometricDevice, enableBiometrics, disableBiometrics } from '@/services/biometrics';
 import { pickProfilePhoto, uploadProfilePhoto } from '@/services/profilePhotos';
 import { saveOwnProfile, deactivateOwnAccount } from '@/services/firebase/profile';
-import { setUser } from '@/redux/slices/authSlice';
+import { setUser, setActiveRole } from '@/redux/slices/authSlice';
 import { RootState } from '@/redux/store';
 import { useAuth } from '@/hooks/useAuth';
 import { getCursos } from '@/services/firebase/salas';
@@ -18,6 +18,10 @@ export const useProfileLogic = () => {
   const user = useSelector((state: RootState) => state.auth.user);
   const { logout } = useAuth();
   const dispatch = useDispatch();
+  // Cuenta solo de familia (entra con DNI): el correo es de contacto. Con varios roles, se entra con email.
+  const familyOnly = (user?.roles?.length ? user.roles : [user?.role]).every(role => role === 'familia');
+  const canSwitchRole = (user?.roles?.length || 0) > 1;
+  const switchRole = () => dispatch(setActiveRole(null));
   const [reportsOpen, setReportsOpen] = useState(false);
   const [deactivating, setDeactivating] = useState(false);
   const [biometricOpen, setBiometricOpen] = useState(false);
@@ -97,7 +101,7 @@ export const useProfileLogic = () => {
     const displayName = form.displayName.trim();
     const email = form.email.trim().toLowerCase();
     if (!displayName || displayName.length > 120) { Alert.alert('Nombre inválido', 'Ingresá tu nombre (hasta 120 caracteres).'); return; }
-    if ((user.role !== 'familia' && !email) || (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
+    if ((!familyOnly && !email) || (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
       Alert.alert('Correo inválido', 'Ingresá un correo electrónico válido.'); return;
     }
     if (form.password && (form.password.length < 6 || form.password.length > 128)) {
@@ -157,7 +161,7 @@ export const useProfileLogic = () => {
     : [];
 
   return {
-    user, roleLabel, familyCourses,
+    user, roleLabel, familyCourses, familyOnly, canSwitchRole, switchRole,
     reportsOpen, setReportsOpen,
     deactivating, confirmDeactivation,
     biometricOpen, setBiometricOpen, biometricBusy, biometricPassword, setBiometricPassword, biometricStatus, openBiometrics, configureBiometrics,

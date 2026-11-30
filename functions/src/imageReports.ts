@@ -2,6 +2,7 @@ import * as functions from 'firebase-functions';
 import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
+import { hasRole } from './roles.js';
 
 // Acciones del panel web sobre los reportes de imágenes (colección imageReports).
 const MANAGER_ROLES = ['admin', 'equipo directivo', 'representante legal'];
@@ -14,7 +15,7 @@ const requireRole = async (uid: string | undefined, roles: string[]): Promise<vo
   if (!uid) throw new functions.https.HttpsError('unauthenticated', 'Ingresá con una cuenta autenticada');
   const snap = await getFirestore().collection('users').doc(uid).get();
   const profile = snap.data();
-  if (!snap.exists || profile?.isEnabled !== true || !roles.includes(profile?.role)) {
+  if (!snap.exists || profile?.isEnabled !== true || !hasRole(profile, roles)) {
     throw new functions.https.HttpsError('permission-denied', 'No tenés permiso para esta acción');
   }
 };
@@ -83,7 +84,7 @@ export const adminSetUserEnabled = functions.https.onCall(async (data, context) 
   const ref = getFirestore().collection('users').doc(uid);
   const snap = await ref.get();
   if (!snap.exists) throw new functions.https.HttpsError('not-found', 'El usuario no existe');
-  if (ADMIN_ROLES.includes(snap.data()?.role)) {
+  if (hasRole(snap.data(), ADMIN_ROLES)) {
     throw new functions.https.HttpsError('permission-denied', 'No se puede bloquear a una cuenta administrativa desde el panel');
   }
 

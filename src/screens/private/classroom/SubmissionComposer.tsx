@@ -24,7 +24,7 @@ const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
  * Entrega de un alumno: una respuesta y sus adjuntos, con los mismos selectores de Mensajes.
  * Los archivos se suben a su carpeta; la función valida plazo, cupo y pertenencia.
  */
-export const SubmissionComposer = ({ taskId, onSubmitted }: { taskId: string; onSubmitted: () => void }) => {
+export const SubmissionComposer = ({ taskId, studentId, onSubmitted }: { taskId: string; studentId: string; onSubmitted: () => void }) => {
   const [body, setBody] = useState('');
   const [image, setImage] = useState<MessageImage | null>(null);
   const [cameraPhoto, setCameraPhoto] = useState<MessageImage | null>(null);
@@ -58,31 +58,31 @@ export const SubmissionComposer = ({ taskId, onSubmitted }: { taskId: string; on
     try {
       const data: Record<string, string> = {};
       if (image) {
-        const { url, file } = await uploadSubmissionFile(image, taskId, MAX_IMAGE_SIZE);
+        const { url, file } = await uploadSubmissionFile(image, taskId, studentId, MAX_IMAGE_SIZE);
         Object.assign(data, { imageUrl: url, imagePath: file.path });
       }
       if (cameraPhoto) {
-        const { url, file } = await uploadSubmissionFile(cameraPhoto, taskId, MAX_IMAGE_SIZE);
+        const { url, file } = await uploadSubmissionFile(cameraPhoto, taskId, studentId, MAX_IMAGE_SIZE);
         Object.assign(data, { photoUrl: url, photoPath: file.path });
       }
       if (document) {
-        const { url, file } = await uploadSubmissionFile(document, taskId, MAX_DOCUMENT_SIZE);
+        const { url, file } = await uploadSubmissionFile(document, taskId, studentId, MAX_DOCUMENT_SIZE);
         Object.assign(data, documentMessageData(file as MessageDocumentFile, url));
       }
       if (audio) {
         validateSubmissionAudio(audio);
-        const { url, file } = await uploadSubmissionFile(audio, taskId, MAX_AUDIO_SIZE);
+        const { url, file } = await uploadSubmissionFile(audio, taskId, studentId, MAX_AUDIO_SIZE);
         Object.assign(data, audioMessageData(file as MessageAudioFile, url));
       }
       if (video) {
         validateSubmissionVideo(video);
-        const { url, file } = await uploadSubmissionFile(video, taskId, MAX_VIDEO_SIZE);
+        const { url, file } = await uploadSubmissionFile(video, taskId, studentId, MAX_VIDEO_SIZE);
         Object.assign(data, videoMessageData(file as MessageVideoFile, url));
       }
       if (linkUrl) {
         Object.assign(data, { linkUrl: normalizeMessageLink(linkUrl), ...linkPreviewData(linkPreview?.url === linkUrl ? linkPreview : null) });
       }
-      await submitClassroomTask(taskId, text, data);
+      await submitClassroomTask(taskId, studentId, text, data);
       setBody('');
       setImage(null); setCameraPhoto(null); setDocument(null); setAudio(null); setVideo(null);
       setLinkUrl(null); setLinkPreview(null);

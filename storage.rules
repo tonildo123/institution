@@ -1,9 +1,13 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
+    // `role` puede ser un texto o una lista de textos.
+    function rolesOf(user) {
+      return user.role is list ? user.role : [user.role];
+    }
     function sender() {
       let user = firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data;
-      return user.isEnabled == true && user.role in ['admin', 'preceptor', 'equipo directivo', 'representante legal'];
+      return user.isEnabled == true && rolesOf(user).hasAny(['admin', 'preceptor', 'equipo directivo', 'representante legal']);
     }
     match /problem-report-images/{uid}/{imageId} {
       function reportUser() {
@@ -11,7 +15,7 @@ service firebase.storage {
           firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.isEnabled == true;
       }
       function reportManager() {
-        return reportUser() && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role in ['admin', 'equipo directivo'];
+        return reportUser() && rolesOf(firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data).hasAny(['admin', 'equipo directivo']);
       }
       allow read: if reportUser() && (request.auth.uid == uid || reportManager());
       allow create: if reportUser() && request.auth.uid == uid && !reportManager()
@@ -27,17 +31,18 @@ service firebase.storage {
         && request.resource.size > 0 && request.resource.size <= 5 * 1024 * 1024
         && request.resource.contentType in ['image/jpeg', 'image/png', 'image/webp'];
     }
-    match /classroom-submissions/{uid}/{taskId}/{fileName} {
-      function submitter() {
-        return request.auth != null && request.auth.uid == uid &&
+    // Adjuntos de entregas, por alumno: los sube cualquier cuenta de su familia.
+    match /classroom-submissions/{studentId}/{taskId}/{fileName} {
+      function family() {
+        return request.auth != null &&
           firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.isEnabled == true &&
-          firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'familia';
+          request.auth.uid in firestore.get(/databases/(default)/documents/alumnos/$(studentId)).data.familyUserIds;
       }
       function manager() {
-        return request.auth != null && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role in ['admin', 'equipo directivo'];
+        return request.auth != null && rolesOf(firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data).hasAny(['admin', 'equipo directivo']);
       }
-      allow read: if request.auth != null && (request.auth.uid == uid || manager());
-      allow create: if submitter() && request.resource.size > 0 && request.resource.size <= 50 * 1024 * 1024;
+      allow read: if family() || manager();
+      allow create: if family() && request.resource.size > 0 && request.resource.size <= 50 * 1024 * 1024;
       allow update, delete: if false;
     }
     match /communication-documents/{uid}/{documentId}/{fileName} {

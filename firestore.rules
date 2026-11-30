@@ -1,21 +1,36 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function me() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
     function enabled() {
-      return request.auth != null &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isEnabled == true;
+      return request.auth != null && me().isEnabled == true;
+    }
+    // `role` puede ser un texto o una lista de textos.
+    function rolesOf(user) {
+      return user.role is list ? user.role : [user.role];
+    }
+    function hasRole(roles) {
+      return enabled() && rolesOf(me()).hasAny(roles);
     }
     function manager() {
-      return enabled() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role
-        in ['admin', 'equipo directivo', 'representante legal'];
+      return hasRole(['admin', 'equipo directivo', 'representante legal']);
+    }
+    function staff() {
+      return hasRole(['admin', 'equipo directivo', 'representante legal', 'preceptor']);
     }
     function participant() {
       return enabled() && (resource.data.get('sentBy', '') == request.auth.uid ||
         request.auth.uid in resource.data.get('targetUserIds', []));
     }
     function reportManager() {
-      return enabled() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role
-        in ['admin', 'equipo directivo'];
+      return hasRole(['admin', 'equipo directivo']);
+    }
+    // Cuenta de la familia del alumno: tutores o la cuenta propia del alumno.
+    function familyOf(studentId) {
+      return enabled() && request.auth.uid in
+        get(/databases/$(database)/documents/alumnos/$(studentId)).data.get('familyUserIds', []);
     }
     function validText(value, maximum) {
       return value is string && value.size() > 0 && value.size() <= maximum;
@@ -54,7 +69,7 @@ service cloud.firestore {
       // Los envíos se crean exclusivamente en Cloud Functions.
       allow create: if false;
       allow delete: if (manager() && participant()) || (enabled() &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'preceptor' &&
+        hasRole(['preceptor']) &&
         resource.data.get('sentBy', '') == request.auth.uid);
       allow update: if manager() && participant() &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'description', 'body', 'updatedAt']);
@@ -64,27 +79,38 @@ service cloud.firestore {
       // Los envíos se crean exclusivamente en Cloud Functions.
       allow create: if false;
       allow delete: if (manager() && participant()) || (enabled() &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'preceptor' &&
+        hasRole(['preceptor']) &&
         resource.data.get('sentBy', '') == request.auth.uid);
       allow update: if manager() && participant() &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'description', 'body', 'updatedAt']);
     }
     match /classroom/{taskId}/submissions/{studentId} {
-      // Cada alumno lee su entrega; administración y la docente que publicó la tarea leen todas.
-      allow read: if request.auth != null && (request.auth.uid == studentId || manager() ||
+      // Una entrega por alumno: la ven su familia, administración y la docente que publicó la tarea.
+      allow read: if manager() || familyOf(studentId) || (enabled() &&
         get(/databases/$(database)/documents/classroom/$(taskId)).data.sentBy == request.auth.uid);
       // Las entregas se crean exclusivamente en Cloud Functions (submitClassroomTask).
       allow create, update, delete: if false;
     }
     match /users/{userId} {
-      // Se conserva la búsqueda de perfiles previa al login por email/DNI.
+      // Sin lectura pública: el login por DNI arma el email interno sin consultar perfiles.
       // Las contraseñas se almacenan exclusivamente en Firebase Auth.
-      allow read: if true;
+      allow read: if (request.auth != null && request.auth.uid == userId) || staff();
+      // Altas y bajas solo desde Cloud Functions (createManagedUser, createFamily, deleteStudent…).
+      allow create: if false;
       allow delete: if manager();
-      allow create: if manager() || (request.auth != null && request.auth.uid == userId &&
-        request.resource.data.role == 'user' && !request.resource.data.keys().hasAny(['password']));
       allow update: if manager() || (enabled() && request.auth.uid == userId &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'photoURL', 'pushTokens', 'updatedAt']));
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'photoURL', 'pushTokens', 'updatedAt', 'passwordChanged']) &&
+        request.resource.data.get('passwordChanged', true) == true);
+    }
+    // Alumnos: los escriben solo las Cloud Functions de familias.
+    match /alumnos/{studentId} {
+      allow read: if staff() || (enabled() && request.auth.uid in resource.data.familyUserIds);
+      allow write: if false;
+    }
+    // Configuración general (cambio de contraseña obligatorio, etc.).
+    match /config/{configId} {
+      allow read: if enabled();
+      allow write: if manager();
     }
     // Reportes de imágenes de mensajes, publicaciones y entregas. Los crea la app; la revisión la hace el panel web.
     match /imageReports/{reportId} {

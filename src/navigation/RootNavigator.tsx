@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useCallback } from 'react';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { useDispatch, useSelector } from 'react-redux';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { setUser, setLoading } from '@/redux/slices/authSlice';
+import { setUser, setLoading, setActiveRole } from '@/redux/slices/authSlice';
 import { RootState } from '@/redux/store';
 import { AuthNavigator } from './AuthNavigator';
 import { AppNavigator } from './AppNavigator';
@@ -13,6 +13,9 @@ import { classroomIdFromURL, communicationIdFromURL, notificationURL } from './n
 import { View, Linking } from 'react-native';
 import { AppSplash } from '../components/ui/AppSplash';
 import { OfflineBanner } from '../components/OfflineBanner';
+import ChangePasswordScreen from '@/screens/private/change-password/ChangePasswordScreen';
+import RoleSelectScreen from '@/screens/private/role-select/RoleSelectScreen';
+import { getForcePasswordChange } from '@/services/firebase/families';
 
 /**
  * Root Navigator
@@ -41,12 +44,13 @@ const SplashScreen = AppSplash;
 
 export const RootNavigator = () => {
   const dispatch = useDispatch();
-  const { isAuthenticated, isLoading, user } = useSelector((state: RootState) => state.auth);
+  const { isAuthenticated, isLoading, user, activeRole } = useSelector((state: RootState) => state.auth);
+  const mustChooseRole = isAuthenticated && (user?.roles?.length || 0) > 1 && !activeRole;
   const [isReady, setIsReady] = React.useState(false);
 
   const pendingMessage = useRef<PendingDetail | null>(null);
   const canNavigate = useRef(false);
-  canNavigate.current = isReady && isAuthenticated && !isLoading;
+  canNavigate.current = isReady && isAuthenticated && !isLoading && !mustChooseRole;
   const openPendingMessage = useCallback(() => {
     const pending = pendingMessage.current;
     if (!canNavigate.current || !navigationRef.isReady() || !pending) return;
@@ -76,7 +80,27 @@ export const RootNavigator = () => {
     return () => { active = false; unsubscribe(); linkSubscription.remove(); };
   }, [openPendingMessage]);
 
-  useEffect(() => { openPendingMessage(); }, [isReady, isAuthenticated, isLoading, openPendingMessage]);
+  useEffect(() => { openPendingMessage(); }, [isReady, isAuthenticated, isLoading, mustChooseRole, openPendingMessage]);
+
+  // Recordar el rol elegido para la próxima apertura (solo para esta cuenta).
+  useEffect(() => {
+    if (!isReady || !user?.id) return;
+    const save = activeRole
+      ? AsyncStorage.setItem('activeRole', JSON.stringify({ uid: user.id, role: activeRole }))
+      : AsyncStorage.removeItem('activeRole');
+    save.catch(() => undefined);
+  }, [isReady, user?.id, activeRole]);
+
+  // Contraseña asignada por administración: se pide cambiarla si está activo en el panel web.
+  const [mustChangePassword, setMustChangePassword] = React.useState(false);
+  useEffect(() => {
+    let active = true;
+    if (!isAuthenticated || user?.passwordChanged !== false) { setMustChangePassword(false); return; }
+    getForcePasswordChange()
+      .then(force => { if (active) setMustChangePassword(force); })
+      .catch(() => { if (active) setMustChangePassword(false); });
+    return () => { active = false; };
+  }, [isAuthenticated, user?.id, user?.passwordChanged]);
 
   // Log cambios de autenticación
   useEffect(() => {
@@ -106,7 +130,9 @@ export const RootNavigator = () => {
       await auth.authStateReady();
       const savedUser = userData ? JSON.parse(userData) : null;
       if (savedUser && auth.currentUser?.uid === savedUser.id) {
+        const savedRole = JSON.parse((await AsyncStorage.getItem('activeRole')) || 'null');
         dispatch(setUser(serializeUser(savedUser)));
+        if (savedRole?.uid === savedUser.id) dispatch(setActiveRole(savedRole.role));
       } else {
         dispatch(setUser(null));
       }
@@ -133,7 +159,11 @@ export const RootNavigator = () => {
       fallback={<SplashScreen />}
       onReady={openPendingMessage}
     >
-      {isAuthenticated ? (
+      {isAuthenticated && mustChangePassword ? (
+        <ChangePasswordScreen />
+      ) : mustChooseRole ? (
+        <RoleSelectScreen />
+      ) : isAuthenticated ? (
         // 🔐 Usuario autenticado → Pantallas protegidas
         <AppNavigator />
       ) : (

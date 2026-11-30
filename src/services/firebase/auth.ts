@@ -6,7 +6,7 @@ import {
   updateProfile,
   User as FirebaseUser,
 } from 'firebase/auth';
-import { getUserByDNI } from './users';
+import { hasRole } from '@/utils/roles';
 import { messageForError } from '@/utils/connectionErrors';
 import { auth, db } from './firebaseConfig';
 import { doc, setDoc, getDoc, updateDoc } from 'firebase/firestore';
@@ -143,32 +143,33 @@ export const updateUserData = async (
   }
 };
 
-/** El DNI identifica el perfil; Firebase Auth verifica la contraseña. */
+/** Las familias ingresan con DNI: la app arma por detrás el email interno de Firebase Auth. */
+export const FAMILY_DOMAIN = 'familias.imep.invalid';
+export const familyEmail = (dni: string) => `${dni.replace(/\D/g, '')}@${FAMILY_DOMAIN}`;
+
 export const authenticateFamily = async (dni: string, password: string): Promise<User> => {
-  let profile: User | null;
   try {
-    profile = await getUserByDNI(dni.trim());
+    await signInWithEmailAndPassword(auth, familyEmail(dni), password);
   } catch (error) {
+    const code = (error as { code?: string })?.code || '';
+    if (['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found', 'auth/invalid-email', 'auth/user-disabled'].includes(code)) {
+      throw new Error('DNI o contraseña incorrectos. Si todavía no tenés contraseña, solicitála a la institución.');
+    }
     throw new Error(messageForError(error, 'No se pudo verificar la cuenta. Intentá nuevamente.'));
   }
-  if (!profile || profile.role !== 'familia' || !profile.isEnabled) throw new Error('DNI o contraseña incorrectos, o cuenta no habilitada.');
-  try {
-    const result = await signInWithEmailAndPassword(auth, `${profile.id}@familias.imep.invalid`, password);
-    if (result.user.uid !== profile.id) {
-      await signOut(auth);
-      throw new Error('Identidad no vinculada');
-    }
-    return profile;
-  } catch {
-    throw new Error('DNI o contraseña incorrectos. Si todavía no tenés contraseña, solicitála a la institución.');
+  const profile = await getUserData(auth.currentUser!.uid);
+  if (!profile || !profile.isEnabled || !hasRole(profile, ['familia'])) {
+    await signOut(auth);
+    throw new Error('La cuenta no está habilitada. Consultá con la institución.');
   }
+  return profile;
 };
 
 /** Resolver el perfil por UID evita confundir correos de contacto familiares con cuentas de acceso. */
 export const authenticateEmailProfile = async (email: string, password: string): Promise<User> => {
   const account = await loginWithEmail({ email: email.trim().toLowerCase(), password });
   const profile = await getUserData(account.uid);
-  if (!profile || !profile.isEnabled || !['admin', 'equipo directivo', 'representante legal', 'preceptor'].includes(profile.role)) {
+  if (!profile || !profile.isEnabled || !hasRole(profile, ['admin', 'equipo directivo', 'representante legal', 'preceptor'])) {
     await logout();
     throw new Error('La cuenta no está habilitada para ingresar por correo.');
   }

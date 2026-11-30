@@ -192,3 +192,108 @@
     font-size: 24px;
   }
 }
+
+/* Cambio de contraseña obligatorio */
+.password-policy {
+  background: white;
+  border-radius: 12px;
+  padding: 16px 20px;
+  margin-bottom: 20px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.switch-label {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  cursor: pointer;
+}
+
+.switch-label input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.switch-track {
+  flex-shrink: 0;
+  width: 44px;
+  height: 24px;
+  border-radius: 12px;
+  background: #ccc;
+  position: relative;
+  transition: background 0.2s ease;
+}
+
+.switch-thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: white;
+  transition: transform 0.2s ease;
+}
+
+.switch-label input:checked + .switch-track {
+  background: #007aff;
+}
+
+.switch-label input:checked + .switch-track .switch-thumb {
+  transform: translateX(20px);
+}
+
+.switch-label input:focus-visible + .switch-track {
+  outline: 2px solid #007aff;
+  outline-offset: 2px;
+}
+
+.switch-label input:disabled + .switch-track {
+  opacity: 0.5;
+}
+
+.switch-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: #1a1a1a;
+}
+
+.switch-text small {
+  color: #666;
+  font-size: 12px;
+}
+
+.policy-error {
+  color: #c62828;
+  font-size: 13px;
+}
+
+/* Pestañas Usuarios / Alumnos */
+.users-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.users-tab {
+  padding: 10px 20px;
+  border: 1px solid #ddd;
+  background: white;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #666;
+  cursor: pointer;
+}
+
+.users-tab.active {
+  background: #007aff;
+  border-color: #007aff;
+  color: white;
+}

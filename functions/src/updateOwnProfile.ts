@@ -2,6 +2,7 @@ import * as functions from 'firebase-functions';
 import { getStorage, getDownloadURL } from 'firebase-admin/storage';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
+import { hasRole, STAFF_ROLES } from './roles.js';
 
 export const updateOwnProfile = functions.https.onCall(async (data, context) => {
   if (!context.auth) throw new functions.https.HttpsError('unauthenticated', 'Iniciá sesión para editar tu perfil');
@@ -21,7 +22,8 @@ export const updateOwnProfile = functions.https.onCall(async (data, context) => 
   const snapshot = await ref.get();
   const profile = snapshot.data();
   if (!snapshot.exists || profile?.isEnabled !== true) throw new functions.https.HttpsError('permission-denied', 'La cuenta no está habilitada');
-  const family = profile.role === 'familia';
+  // Ingresa con DNI: el correo es solo de contacto. El personal que además es tutor entra con su email.
+  const family = hasRole(profile, ['familia']) && !hasRole(profile, STAFF_ROLES);
   if (!family && !email) throw new functions.https.HttpsError('invalid-argument', 'El correo de acceso es requerido');
   const emailChanged = email !== (profile.email || '');
   const age = Date.now() / 1000 - Number(context.auth.token.auth_time || 0);

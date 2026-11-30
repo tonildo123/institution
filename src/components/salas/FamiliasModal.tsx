@@ -1,11 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import Svg, { Circle, Path } from 'react-native-svg';
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { getAllUsers } from '@/services/firebase/users';
-import { getSalaTeachers, setTeacherInSala, addUserToSala, getSalaUsers, removeUserFromSala, getTransferCursos, updateUserInSala, SalaLevel } from '@/services/firebase/salas';
-import { setFamilyPassword } from '@/services/firebase/createAccount';
-import { User } from '@/types';
+import { getCursos, getSalaTeachers, setTeacherInSala, SalaLevel } from '@/services/firebase/salas';
+import { Student, User } from '@/types';
+import { hasRole } from '@/utils/roles';
 import { cursoDisplayLabel } from '@/utils/cursoDisplayLabel';
+import { FamilyForm } from '@/components/families/FamilyForm';
+import { StudentDetail } from '@/components/families/StudentDetail';
+import { useCursoStudents } from '@/components/families/useCursoStudents';
 import { styles } from '@/screens/private/salas/styles';
 
 interface Props {
@@ -16,124 +19,38 @@ interface Props {
 }
 
 export const FamiliasModal = ({ level, cursoId, label, onClose }: Props) => {
+  const { students, accounts, loading, error, reload, isRealCurso, cursoIds } = useCursoStudents(level, cursoId);
   const [teachers, setTeachers] = useState<User[]>([]);
   const [teacherIds, setTeacherIds] = useState<string[]>([]);
   const [teacherSearch, setTeacherSearch] = useState('');
-  const [familias, setFamilias] = useState<User[]>([]);
-  const [members, setMembers] = useState<string[]>([]);
   const [search, setSearch] = useState('');
-  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState(false);
-  const [selectedUser, setSelectedUser] = useState<User | null>(null);
-  const [targetLevel, setTargetLevel] = useState<SalaLevel>(level);
-  const [targetCurso, setTargetCurso] = useState(cursoId || '');
-  const [newPassword, setNewPassword] = useState('');
-  const [editing, setEditing] = useState(false);
-  const [form, setForm] = useState({ displayName: '', dni: '', email: '' });
+  const [busy, setBusy] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
 
-  const openUser = (user: User, edit: boolean) => {
-    setNewPassword('');
-    setTargetLevel(level);
-    setTargetCurso(cursoId || '');
-    setSelectedUser(user);
-    setEditing(edit);
-    setForm({ displayName: user.displayName, dni: user.dni || '', email: user.email || '' });
-  };
+  const selected = selectedId ? students.find(student => student.id === selectedId) || null : null;
+  const blocked = saving || busy;
 
-  const savePassword = async () => {
-    if (saving || !selectedUser) return;
-    if (newPassword.length < 6 || newPassword.length > 128) {
-      Alert.alert('Contraseña inválida', 'Usá entre 6 y 128 caracteres.');
-      return;
-    }
-    setSaving(true);
-    try {
-      await setFamilyPassword(selectedUser.id, newPassword);
-      setNewPassword('');
-      Alert.alert('Contraseña establecida', 'La familia ya puede ingresar con su DNI y esta contraseña.');
-    } catch (err: any) {
-      Alert.alert('Error', err.message || 'No se pudo establecer la contraseña.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const saveUser = async () => {
-    if (saving || !selectedUser) return;
-    const updates = { displayName: form.displayName.trim(), dni: form.dni.trim(), email: form.email.trim() };
-    if (!updates.displayName || !updates.dni) {
-      Alert.alert('Datos incompletos', 'El nombre y el DNI son requeridos.');
-      return;
-    }
-    if (!targetCurso) {
-      Alert.alert('Sala requerida', 'Seleccioná una sala de destino.');
-      return;
-    }
-    setSaving(true);
-    try {
-      await updateUserInSala(selectedUser.id, { level, cursoId }, { level: targetLevel, cursoId: targetCurso }, updates);
-      if (targetLevel !== level || targetCurso !== cursoId) {
-        setMembers(current => current.filter(id => id !== selectedUser.id));
-      }
-      setFamilias(current => current.map(user => user.id === selectedUser.id ? { ...user, ...updates } : user));
-      setSelectedUser(null);
-    } catch {
-      Alert.alert('Error', 'No se pudieron guardar los cambios. Intentá nuevamente.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const remove = (user: User) => {
-    if (saving) return;
-    Alert.alert('Quitar del curso', `¿Querés quitar a ${user.displayName} de ${label}? Su usuario y las asignaciones a otros cursos se conservarán.`, [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Quitar', style: 'destructive', onPress: async () => {
-        setSaving(true);
-        try {
-          await removeUserFromSala(level, user.id, cursoId);
-          setMembers(current => current.filter(id => id !== user.id));
-        } catch {
-          Alert.alert('Error', 'No se pudo quitar la familia del curso. Intentá nuevamente.');
-        } finally {
-          setSaving(false);
-        }
-      } },
-    ]);
-  };
+  // Si el alumno dejó de estar en este curso (movido o eliminado), se vuelve a la lista.
+  useEffect(() => {
+    if (selectedId && !loading && !selected) { setSelectedId(null); setBusy(false); }
+  }, [selectedId, selected, loading]);
 
   useEffect(() => {
     let active = true;
-    Promise.all([getAllUsers(), getSalaUsers(level, cursoId), cursoId ? getSalaTeachers(level, cursoId) : Promise.resolve([])])
-      .then(([users, ids, docentes]) => {
+    Promise.all([getAllUsers(), isRealCurso && cursoId ? getSalaTeachers(level, cursoId) : Promise.resolve([])])
+      .then(([users, docentes]) => {
         if (!active) return;
-        setTeachers(users.filter(user => user.role === 'preceptor'));
+        setTeachers(users.filter(user => hasRole(user, ['preceptor'])));
         setTeacherIds(docentes);
-        setFamilias(users.filter(user => user.role === 'familia'));
-        setMembers(ids);
       })
-      .catch(() => { if (active) setError(true); })
-      .finally(() => { if (active) setLoading(false); });
+      .catch(() => { if (active) Alert.alert('Error', 'No se pudieron cargar los docentes del curso.'); });
     return () => { active = false; };
-  }, [level, cursoId]);
-
-  const add = async (userId: string) => {
-    if (saving) return;
-    setSaving(true);
-    try {
-      await addUserToSala(level, userId, cursoId);
-      setMembers(current => [...new Set([...current, userId])]);
-      setSearch('');
-    } catch {
-      Alert.alert('Error', 'No se pudo agregar la familia. Intentá nuevamente.');
-    } finally {
-      setSaving(false);
-    }
-  };
+  }, [level, cursoId, isRealCurso]);
 
   const assignTeacher = async (user: User, assigned: boolean) => {
-    if (saving || !cursoId) return;
+    if (blocked || !cursoId || !isRealCurso) return;
     setSaving(true);
     try {
       await setTeacherInSala(level, cursoId, user.id, assigned);
@@ -149,144 +66,102 @@ export const FamiliasModal = ({ level, cursoId, label, onClose }: Props) => {
     { text: 'Quitar', style: 'destructive', onPress: () => { void assignTeacher(user, false); } },
   ]);
 
-  const transferCursos = getTransferCursos(level, cursoId);
-  const transferLevels = [...new Set(transferCursos.map(curso => curso.level))];
-  const assigned = familias.filter(user => members.includes(user.id));
+  const back = () => {
+    setSelectedId(null);
+    setCreating(false);
+    setBusy(false);
+  };
+
+  const tutorNames = (student: Student) => student.tutorIds.map(id => accounts[id]?.displayName).filter(Boolean).join(', ');
+
   const term = search.trim().toLowerCase();
-  const results = term ? familias.filter(user => !members.includes(user.id) &&
-    [user.displayName, user.email, user.dni].some(value => value?.toLowerCase().includes(term))) : [];
+  const visible = term ? students.filter(student => [student.displayName, student.dni, ...student.familyUserIds.flatMap(id => [accounts[id]?.displayName, accounts[id]?.dni])]
+    .some(value => value?.toLowerCase().includes(term))) : students;
+  const cursoLabels = Object.fromEntries(getCursos(level).map(curso => [curso.id, cursoDisplayLabel(curso.label)]));
+  const groups = cursoIds.map(id => ({ id, label: cursoLabels[id] || id, students: visible.filter(student => student.cursoId === id) }))
+    .filter(group => isRealCurso || group.students.length > 0);
+
+  const title = creating ? 'Agregar alumno' : selected ? selected.displayName : label;
+
+  const renderStudent = (student: Student) => (
+    <TouchableOpacity key={student.id} style={styles.userItem} onPress={() => setSelectedId(student.id)} disabled={blocked}
+      accessibilityRole="button" accessibilityLabel={`Ver ${student.displayName}`}>
+      <View style={styles.assignedUserInfo}>
+        <Text style={styles.userName}>{student.displayName}</Text>
+        <Text style={styles.userDni}>DNI: {student.dni}</Text>
+        <Text style={styles.userEmail}>{student.tutorIds.length ? `Tutores: ${tutorNames(student) || student.tutorIds.length}` : 'Sin tutores'}</Text>
+        {student.accountUserId && <Text style={styles.userEmail}>Con acceso propio</Text>}
+      </View>
+      <View style={styles.userActionButton}>
+        <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#007AFF" strokeWidth={1.8}><Path d="m15 4 5 5M4 20l5-1L21 7a3.5 3.5 0 0 0-5-5L4 14Z" /></Svg>
+      </View>
+    </TouchableOpacity>
+  );
 
   return (
-    <Modal visible animationType="slide" transparent onRequestClose={() => { if (!saving) { if (selectedUser) setSelectedUser(null); else onClose(); } }}>
+    <Modal visible animationType="slide" transparent onRequestClose={() => { if (!blocked) { if (selected || creating) back(); else onClose(); } }}>
       <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <View style={styles.modalContent}>
           <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>{selectedUser ? (editing ? 'Editar usuario' : 'Detalle del usuario') : label}</Text>
-            <TouchableOpacity onPress={() => selectedUser ? setSelectedUser(null) : onClose()} disabled={saving} accessibilityLabel="Cerrar">
+            <Text style={styles.modalTitle}>{title}</Text>
+            <TouchableOpacity onPress={() => (selected || creating) ? back() : onClose()} disabled={blocked} accessibilityLabel="Cerrar">
               <Text style={styles.closeButton}>✕</Text>
             </TouchableOpacity>
           </View>
-          {selectedUser ? (
+          {creating ? (
             <ScrollView keyboardShouldPersistTaps="handled">
-              {!editing && selectedUser.photoURL && (
-                <Image source={{ uri: selectedUser.photoURL }} style={styles.userDetailPhoto}
-                  resizeMode="cover" accessibilityLabel={`Foto de perfil de ${selectedUser.displayName}`} />
-              )}
-              {(['displayName', 'dni', 'email'] as const).map(field => (
-                <View key={field}>
-                  <Text style={styles.fieldLabel}>{field === 'displayName' ? 'Nombre completo' : field === 'dni' ? 'DNI' : 'Correo electrónico'}</Text>
-                  {editing ? <TextInput
-                    style={styles.searchInput} value={form[field]}
-                    onChangeText={value => setForm(current => ({ ...current, [field]: value }))}
-                    editable={!saving} autoCapitalize={field === 'displayName' ? 'words' : 'none'}
-                    keyboardType={field === 'dni' ? 'numeric' : field === 'email' ? 'email-address' : 'default'}
-                    accessibilityLabel={field === 'displayName' ? 'Nombre completo' : field === 'dni' ? 'DNI' : 'Correo electrónico'}
-                  /> : <Text style={styles.fieldValue}>{selectedUser[field] || 'Sin informar'}</Text>}
-                </View>
-              ))}
-              {!editing && <><Text style={styles.fieldLabel}>Estado</Text><Text style={styles.fieldValue}>{selectedUser.isEnabled ? 'Activo' : 'Inactivo'}</Text></>}
-              {editing && (
-                <View style={styles.salaSelector}>
-                  <Text style={styles.fieldLabel}>Sala / curso</Text>
-                  <Text style={styles.userEmail}>Actual: {label}. Podés elegir el mismo año o el siguiente, en cualquiera de sus turnos.</Text>
-                  <View style={styles.levelOptions}>
-                    {transferLevels.map(option => (
-                      <TouchableOpacity key={option} disabled={saving} accessibilityRole="radio" accessibilityState={{ checked: targetLevel === option }}
-                        style={[styles.levelOption, targetLevel === option && styles.selectedOption]}
-                        onPress={() => { setTargetLevel(option); setTargetCurso(option === level ? cursoId || '' : transferCursos.find(curso => curso.level === option)?.id || ''); }}>
-                        <Text style={styles.fieldLabel}>{option === 'inicial' ? 'Inicial' : option === 'primario' ? 'Primario' : 'Secundario'}</Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                  {transferCursos.filter(curso => curso.level === targetLevel).map(curso => (
-                    <TouchableOpacity key={curso.id} disabled={saving} accessibilityRole="radio" accessibilityState={{ checked: targetCurso === curso.id }}
-                      style={[styles.courseOption, targetCurso === curso.id && styles.selectedOption]} onPress={() => setTargetCurso(curso.id)}>
-                      <Text style={styles.userName}>{targetCurso === curso.id ? '●' : '○'} {cursoDisplayLabel(curso.label)}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              )}
-              {editing && <TouchableOpacity style={styles.saveButton} onPress={saveUser} disabled={saving} accessibilityRole="button">
-                <Text style={styles.saveButtonText}>{saving ? 'Guardando...' : 'Guardar cambios'}</Text>
-              </TouchableOpacity>}
-              {editing && <View style={styles.passwordSection}>
-                <Text style={styles.fieldLabel}>Contraseña de acceso de la familia</Text>
-                <TextInput style={styles.searchInput} secureTextEntry autoCapitalize="none" autoCorrect={false}
-                  value={newPassword} onChangeText={setNewPassword} editable={!saving} placeholder="Nueva contraseña (mínimo 6 caracteres)"
-                  accessibilityLabel="Nueva contraseña de la familia" />
-                <TouchableOpacity style={styles.saveButton} disabled={saving} onPress={savePassword} accessibilityRole="button">
-                  <Text style={styles.saveButtonText}>Establecer contraseña</Text>
-                </TouchableOpacity>
-              </View>}
-              <TouchableOpacity style={styles.backButton} onPress={() => setSelectedUser(null)} disabled={saving} accessibilityRole="button">
+              <FamilyForm presetLevel={level} presetCursoId={isRealCurso ? cursoId : undefined} onBusyChange={setBusy}
+                onCreated={() => { setCreating(false); setBusy(false); reload(); }} />
+              <TouchableOpacity style={styles.backButton} onPress={back} disabled={blocked} accessibilityRole="button">
+                <Text style={styles.fieldLabel}>Volver al curso</Text>
+              </TouchableOpacity>
+            </ScrollView>
+          ) : selected ? (
+            <ScrollView keyboardShouldPersistTaps="handled">
+              <StudentDetail student={selected} accounts={accounts} onChanged={reload} onBusyChange={setBusy}
+                onDeleted={() => { back(); reload(); }} />
+              <TouchableOpacity style={styles.backButton} onPress={back} disabled={blocked} accessibilityRole="button">
                 <Text style={styles.fieldLabel}>Volver al curso</Text>
               </TouchableOpacity>
             </ScrollView>
           ) : loading ? <ActivityIndicator size="large" /> : error ? (
-            <Text style={styles.noResultsText}>No se pudieron cargar las familias. Cerrá y volvé a abrir el curso.</Text>
+            <Text style={styles.noResultsText}>No se pudieron cargar los alumnos. Cerrá y volvé a abrir el curso.</Text>
           ) : (
             <ScrollView keyboardShouldPersistTaps="handled">
-              {cursoId && <View style={styles.usersInSalaContainer}>
+              {isRealCurso && <View style={styles.usersInSalaContainer}>
                 <Text style={styles.usersInSalaTitle}>Docentes asignados ({teacherIds.length})</Text>
                 {teachers.filter(user => teacherIds.includes(user.id)).map(user => (
                   <View key={user.id} style={styles.userSearchItem}>
                     <View style={styles.assignedUserInfo}><Text style={styles.userName}>{user.displayName}</Text><Text style={styles.userEmail}>{user.email}</Text></View>
-                    <TouchableOpacity disabled={saving} accessibilityRole="button" accessibilityLabel={`Quitar docente ${user.displayName}`} onPress={() => removeTeacher(user)}><Text style={styles.addButton}>Quitar</Text></TouchableOpacity>
+                    <TouchableOpacity disabled={blocked} accessibilityRole="button" accessibilityLabel={`Quitar docente ${user.displayName}`} onPress={() => removeTeacher(user)}><Text style={styles.addButton}>Quitar</Text></TouchableOpacity>
                   </View>
                 ))}
                 {teacherIds.length === 0 && <Text style={styles.userEmail}>No hay docentes asignados a este curso.</Text>}
-                <TextInput style={styles.searchInput} value={teacherSearch} onChangeText={setTeacherSearch} editable={!saving}
+                <TextInput style={styles.searchInput} value={teacherSearch} onChangeText={setTeacherSearch} editable={!blocked}
                   placeholder="Buscar docente por nombre o email..." accessibilityLabel="Buscar docente" />
                 {teacherSearch.trim() !== '' && teachers.filter(user => !teacherIds.includes(user.id) && user.isEnabled &&
                   [user.displayName, user.email].some(value => value?.toLowerCase().includes(teacherSearch.trim().toLowerCase()))).map(user => (
-                  <TouchableOpacity key={user.id} style={styles.userSearchItem} disabled={saving} onPress={() => { void assignTeacher(user, true); }} accessibilityRole="button" accessibilityLabel={`Asignar docente ${user.displayName}`}>
+                  <TouchableOpacity key={user.id} style={styles.userSearchItem} disabled={blocked} onPress={() => { void assignTeacher(user, true); }} accessibilityRole="button" accessibilityLabel={`Asignar docente ${user.displayName}`}>
                     <View style={styles.assignedUserInfo}><Text style={styles.userName}>{user.displayName}</Text><Text style={styles.userEmail}>{user.email}</Text></View><Text style={styles.addButton}>+</Text>
                   </TouchableOpacity>
                 ))}
               </View>}
-              <Text style={styles.usersInSalaTitle}>Agregar alumno/familia registrada</Text>
-              <TextInput style={styles.searchInput} placeholder="Buscar por nombre, email o DNI..." placeholderTextColor="#999" value={search} onChangeText={setSearch} editable={!saving} />
-              {saving && <ActivityIndicator />}
-              {term !== '' && (
-                <View>
-                  <Text style={styles.searchResultsTitle}>Resultados ({results.length})</Text>
-                  {results.length === 0 && <Text style={styles.noResultsText}>No hay resultados</Text>}
-                  {results.map(user => (
-                    <TouchableOpacity key={user.id} style={styles.userSearchItem} disabled={saving} onPress={() => add(user.id)}>
-                      <View style={styles.userSearchInfo}>
-                        <Text style={styles.userSearchName}>{user.displayName}</Text>
-                        {user.dni && <Text style={styles.userSearchDni}>DNI: {user.dni}</Text>}
-                        {user.email && <Text style={styles.userSearchEmail}>{user.email}</Text>}
-                      </View>
-                      <Text style={styles.addButton}>+</Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
+              <TouchableOpacity style={[styles.saveButton, styles.addStudentButton]} onPress={() => setCreating(true)} disabled={blocked} accessibilityRole="button">
+                <Text style={styles.saveButtonText}>+ Agregar alumno</Text>
+              </TouchableOpacity>
+              <Text style={styles.usersInSalaTitle}>{isRealCurso ? `Alumnos del curso (${students.length})` : `Alumnos de ${label} (${students.length})`}</Text>
+              {students.length > 0 && (
+                <TextInput style={styles.searchInput} placeholder="Buscar por alumno, tutor o DNI..." placeholderTextColor="#999"
+                  value={search} onChangeText={setSearch} editable={!blocked} accessibilityLabel="Buscar alumno" />
               )}
-              <Text style={styles.usersInSalaTitle}>Familias asignadas ({assigned.length})</Text>
-              {assigned.length === 0 && <Text style={styles.noResultsText}>Todavía no hay familias asignadas</Text>}
-              <View style={styles.usersList}>
-                {assigned.map(user => (
-                  <View key={user.id} style={styles.userItem}>
-                    <View style={styles.assignedUserInfo}>
-                      <Text style={styles.userName}>{user.displayName}</Text>
-                      {user.dni && <Text style={styles.userDni}>DNI: {user.dni}</Text>}
-                      {user.email && <Text style={styles.userEmail}>{user.email}</Text>}
-                    </View>
-                    <View style={styles.userActions}>
-                      <TouchableOpacity style={styles.userActionButton} onPress={() => openUser(user, false)} disabled={saving} accessibilityRole="button" accessibilityLabel={`Ver ${user.displayName}`}>
-                        <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#0c6b58" strokeWidth={1.8}><Path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" /><Circle cx={12} cy={12} r={3} /></Svg>
-                      </TouchableOpacity>
-                      <TouchableOpacity style={styles.userActionButton} onPress={() => openUser(user, true)} disabled={saving} accessibilityRole="button" accessibilityLabel={`Editar ${user.displayName}`}>
-                        <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#007AFF" strokeWidth={1.8}><Path d="m15 4 5 5M4 20l5-1L21 7a3.5 3.5 0 0 0-5-5L4 14Z" /></Svg>
-                      </TouchableOpacity>
-                      <TouchableOpacity style={styles.userActionButton} onPress={() => remove(user)} disabled={saving} accessibilityRole="button" accessibilityLabel={`Quitar a ${user.displayName} del curso`}>
-                        <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#d21f1a" strokeWidth={1.8}><Path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7" /></Svg>
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                ))}
-              </View>
+              {saving && <ActivityIndicator />}
+              {visible.length === 0 && <Text style={styles.noResultsText}>{term ? 'No hay resultados' : 'Todavía no hay alumnos en este curso'}</Text>}
+              {groups.map(group => (
+                <View key={group.id}>
+                  {!isRealCurso && <Text style={styles.searchResultsTitle}>{group.label} ({group.students.length})</Text>}
+                  <View style={[styles.usersList, styles.studentGroup]}>{group.students.map(renderStudent)}</View>
+                </View>
+              ))}
             </ScrollView>
           )}
         </View>

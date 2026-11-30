@@ -1,13 +1,14 @@
 import * as functions from 'firebase-functions';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { fetchLinkPreview, previewURL } from './linkPreview.js';
+import { hasRole, STAFF_ROLES } from './roles.js';
 
 export const getLinkPreview = functions.runWith({ timeoutSeconds: 15, memory: '256MB', maxInstances: 5 }).https.onCall(async (data, context) => {
   if (!context.auth) throw new functions.https.HttpsError('unauthenticated', 'Ingresá para adjuntar un enlace.');
   const db = getFirestore();
   const actor = await db.collection('users').doc(context.auth.uid).get();
   if (!actor.exists || actor.data()?.isEnabled !== true ||
-      !['admin', 'preceptor', 'equipo directivo', 'representante legal'].includes(actor.data()?.role)) {
+      !hasRole(actor.data(), STAFF_ROLES)) {
     throw new functions.https.HttpsError('permission-denied', 'No tenés permiso para generar vistas previas.');
   }
   let url: string;

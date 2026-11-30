@@ -15,7 +15,7 @@ export const createProblemReport = async (user: User, title: string, description
   // Una ruta nueva en cada intento evita sobrescribir adjuntos ya enviados.
   const attachment = image ? { ...image, path: `problem-report-images/${user.id}/${doc(collection(db, 'problemReports')).id}` } : null;
   const imageURL = attachment ? await uploadMessageFile(attachment, 'problem-report-images', 5 * 1024 * 1024) : undefined;
-  await addDoc(collection(db, 'problemReports'), { title: title.trim(), description: description.trim(), reporterId: user.id, reporterName: user.displayName || 'Usuario', reporterRole: user.role, status: 'pendiente', ...(attachment ? { imageURL, imagePath: attachment.path } : {}), createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+  await addDoc(collection(db, 'problemReports'), { title: title.trim(), description: description.trim(), reporterId: user.id, reporterName: user.displayName || 'Usuario', reporterRole: user.storedRole ?? user.role, status: 'pendiente', ...(attachment ? { imageURL, imagePath: attachment.path } : {}), createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
 };
 export const pickReportImage = async (): Promise<MessageImage | null> => {
   const image = await pickMessageImage();

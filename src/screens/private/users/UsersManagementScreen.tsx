@@ -1,6 +1,6 @@
 import Svg, { Path, Circle, Line } from 'react-native-svg';
 // @refresh reset
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import {
   View,
   Text,
@@ -8,230 +8,61 @@ import {
   TouchableOpacity,
   TextInput,
   Modal,
-  Alert,
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { setUserPassword } from '@/services/firebase/createAccount';
-import { getAllUsers, createUser, updateUser, deleteUser } from '@/services/firebase/users';
-import { User, UserRole, CreateUserCredentials } from '@/types';
+import { rolesOf } from '@/utils/roles';
+import { FamilyForm } from '@/components/families/FamilyForm';
+import { onlyDigits } from '@/components/families/familyValidation';
+import {
+  getRoleColor,
+  getRoleLabel,
+  ROLE_FILTERS,
+  STAFF_ROLE_OPTIONS,
+  useUsersManagementLogic,
+} from './useUsersManagementLogic';
 import { styles } from './styles';
 
 /**
  * Pantalla de Gestión de Usuarios (CRUD)
- * Solo disponible para Admin
+ * Solo disponible para Admin. La lógica está en `useUsersManagementLogic`.
  */
 
 export const UsersManagementScreen = () => {
-  const [search, setSearch] = useState('');
-  const [roleFilter, setRoleFilter] = useState<'all' | 'admins' | 'preceptor' | 'familia'>('all');
-  const [users, setUsers] = useState<User[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [showModal, setShowModal] = useState(false);
-  const [selectedUser, setSelectedUser] = useState<User | null>(null);
-  const [formData, setFormData] = useState({
-    displayName: '',
-    email: '',
-    dni: '',
-    password: '',
-    role: 'familia' as UserRole,
-    isEnabled: true,
-  });
-
-  useEffect(() => {
-    loadUsers();
-  }, []);
-
-  const loadUsers = async () => {
-    try {
-      setLoading(true);
-      const allUsers = await getAllUsers();
-      setUsers(allUsers);
-      setError('');
-    } catch (err: any) {
-      console.error('❌ Error loading users:', err);
-      setError('Error al cargar usuarios');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const getRoleColor = (role: string) => {
-    switch (role) {
-      case 'admin':
-        return '#FF3B30';
-      case 'preceptor':
-        return '#007AFF';
-      case 'familia':
-        return '#188334';
-      case 'equipo directivo':
-        return '#5856D6';
-      case 'representante legal':
-        return '#FF9500';
-      default:
-        return '#999';
-    }
-  };
-
-  const getRoleLabel = (role: string) => {
-    switch (role) {
-      case 'admin':
-        return 'Admin';
-      case 'preceptor':
-        return 'Docente';
-      case 'familia':
-        return 'Familia';
-      case 'equipo directivo':
-        return 'Equipo Dir.';
-      case 'representante legal':
-        return 'Rep. Legal';
-      default:
-        return role;
-    }
-  };
-
-  const handleEdit = (user: User) => {
-    setShowPassword(false);
-    setSelectedUser(user);
-    setFormData({
-      displayName: user.displayName,
-      email: user.email || '',
-      dni: user.dni || '',
-      password: '',
-      role: user.role,
-      isEnabled: user.isEnabled,
-    });
-    setShowModal(true);
-  };
-
-  const handleDelete = (userId: string) => {
-    Alert.alert('Eliminar usuario', '¿Estás seguro?', [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Eliminar',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            setSaving(true);
-            await deleteUser(userId);
-            setUsers(users.filter((u) => u.id !== userId));
-            Alert.alert('Éxito', 'Usuario eliminado');
-          } catch {
-            Alert.alert('Error', 'No se pudo eliminar el usuario');
-          } finally {
-            setSaving(false);
-          }
-        },
-      },
-    ]);
-  };
-
-  const handleSaveUser = async () => {
-    if (!formData.displayName.trim()) {
-      Alert.alert('Error', 'Nombre requerido');
-      return;
-    }
-
-    if (formData.role !== 'familia' && !formData.email.trim()) {
-      Alert.alert('Error', 'Email requerido para este rol');
-      return;
-    }
-
-    if (formData.role === 'familia' && !formData.dni.trim()) {
-      Alert.alert('Error', 'DNI requerido para familia');
-      return;
-    }
-
-    if (saving) return;
-    if ((!selectedUser || formData.password !== '') && (formData.password.length < 6 || formData.password.length > 128)) {
-      Alert.alert('Error', 'La contraseña debe tener entre 6 y 128 caracteres');
-      return;
-    }
-
-    try {
-      setSaving(true);
-
-      if (selectedUser) {
-        // Editar
-        await updateUser(selectedUser.id, {
-          displayName: formData.displayName,
-          email: formData.email || undefined,
-          dni: formData.dni || undefined,
-          isEnabled: formData.isEnabled,
-        });
-
-        setUsers(
-          users.map((u) =>
-            u.id === selectedUser.id
-              ? {
-                  ...u,
-                  displayName: formData.displayName,
-                  email: formData.email,
-                  dni: formData.dni,
-                  isEnabled: formData.isEnabled,
-                }
-              : u
-          )
-        );
-
-        if (formData.password !== '') {
-          try {
-            await setUserPassword(selectedUser.id, formData.password);
-          } catch (error: any) {
-            Alert.alert('Contraseña sin actualizar', `Los datos del usuario se guardaron, pero no se pudo cambiar la contraseña. ${error.message || 'Intentá nuevamente.'}`);
-            return;
-          }
-        }
-        Alert.alert('Éxito', 'Usuario actualizado');
-      } else {
-        // Crear
-        const userId = `user_${Date.now()}`;
-        const credentials: CreateUserCredentials = {
-          displayName: formData.displayName,
-          password: formData.password,
-          role: formData.role,
-          email: formData.email || undefined,
-          dni: formData.dni || undefined,
-          isEnabled: formData.isEnabled,
-        };
-
-        const newUser = await createUser(userId, credentials);
-        setUsers([newUser, ...users]);
-        Alert.alert('Éxito', 'Usuario creado');
-      }
-
-      setShowModal(false);
-      setFormData({
-        displayName: '',
-        email: '',
-        dni: '',
-        password: '',
-        role: 'familia',
-        isEnabled: true,
-      });
-    } catch (err: any) {
-      Alert.alert('Error', err.message || 'Error al guardar usuario');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const term = search.trim().toLocaleLowerCase();
-  const matchesRole = (user: User, filter: typeof roleFilter) => filter === 'all' ||
-    (filter === 'admins' ? ['admin', 'equipo directivo', 'representante legal'].includes(user.role) : user.role === filter);
-  const filters: { id: typeof roleFilter; label: string }[] = [
-    { id: 'all', label: 'Total' }, { id: 'admins', label: 'Admins' },
-    { id: 'preceptor', label: 'Docentes' }, { id: 'familia', label: 'Familias' },
-  ];
-  const filteredUsers = users.filter(user => matchesRole(user, roleFilter) &&
-    [user.displayName, user.email, user.dni].some(value => value?.toLocaleLowerCase().includes(term)),
-  );
+  const {
+    filteredUsers,
+    loading,
+    error,
+    search, setSearch,
+    term,
+    roleFilter, setRoleFilter,
+    countFor,
+    handleEdit,
+    handleDelete,
+    showModal,
+    openCreate,
+    closeModal,
+    selectedUser,
+    formData,
+    updateField,
+    showPassword,
+    toggleShowPassword,
+    familyMode,
+    chooseFamily,
+    staffRoles,
+    toggleStaffRole,
+    familyChildren,
+    isFamilyEdit,
+    isFamilyCreate,
+    saving,
+    blocked,
+    setFamilyBusy,
+    onFamilyCreated,
+    handleSaveUser,
+  } = useUsersManagementLogic();
 
   if (loading) {
     return (
@@ -249,19 +80,7 @@ export const UsersManagementScreen = () => {
         <Text style={styles.headerTitle}>Gestión de Usuarios</Text>
         <TouchableOpacity
           style={styles.addButton}
-          onPress={() => {
-            setSelectedUser(null);
-            setShowPassword(false);
-            setFormData({
-              displayName: '',
-              email: '',
-              dni: '',
-              password: '',
-              role: 'familia',
-              isEnabled: true,
-            });
-            setShowModal(true);
-          }}
+          onPress={openCreate}
         >
           <Text style={styles.addButtonText}>+ Agregar</Text>
         </TouchableOpacity>
@@ -275,12 +94,12 @@ export const UsersManagementScreen = () => {
 
       {/* Contadores y filtros por rol */}
       <View style={styles.statsContainer}>
-        {filters.map(filter => (
+        {ROLE_FILTERS.map(filter => (
           <TouchableOpacity key={filter.id} onPress={() => setRoleFilter(filter.id)}
             style={[styles.statItem, roleFilter === filter.id && styles.statItemSelected]}
             accessibilityRole="button" accessibilityLabel={`Filtrar ${filter.label}`}
             accessibilityState={{ selected: roleFilter === filter.id }}>
-            <Text style={styles.statNumber}>{users.filter(user => matchesRole(user, filter.id)).length}</Text>
+            <Text style={styles.statNumber}>{countFor(filter.id)}</Text>
             <Text style={[styles.statLabel, roleFilter === filter.id && styles.statLabelSelected]}>{filter.label}</Text>
           </TouchableOpacity>
         ))}
@@ -308,21 +127,11 @@ export const UsersManagementScreen = () => {
               <View style={styles.userDetails}>
                 <Text style={styles.userName}>{item.displayName}</Text>
                 <View style={styles.badgeContainer}>
-                  <View
-                    style={[
-                      styles.roleBadge,
-                      { backgroundColor: getRoleColor(item.role) + '20' },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.roleBadgeText,
-                        { color: getRoleColor(item.role) },
-                      ]}
-                    >
-                      {getRoleLabel(item.role)}
-                    </Text>
-                  </View>
+                  {rolesOf(item).map(role => (
+                    <View key={role} style={[styles.roleBadge, { backgroundColor: getRoleColor(role) + '20' }]}>
+                      <Text style={[styles.roleBadgeText, { color: getRoleColor(role) }]}>{getRoleLabel(role)}</Text>
+                    </View>
+                  ))}
                   <View
                     style={[
                       styles.statusBadge,
@@ -361,7 +170,7 @@ export const UsersManagementScreen = () => {
                 disabled={saving}
                 accessibilityLabel={`Eliminar ${item.displayName}`}
                 accessibilityRole="button"
-                onPress={() => handleDelete(item.id)}
+                onPress={() => handleDelete(item)}
               >
                 <View accessible={false}><View style={styles.trashLid} /><View style={styles.trashBody} /></View>
               </TouchableOpacity>
@@ -381,7 +190,7 @@ export const UsersManagementScreen = () => {
         visible={showModal}
         animationType="slide"
         transparent
-        onRequestClose={() => { if (!saving) setShowModal(false); }}
+        onRequestClose={() => { if (!blocked) closeModal(); }}
       >
         <SafeAreaProvider>
           <SafeAreaView style={styles.modalOverlay} edges={['top', 'left', 'right']}>
@@ -392,9 +201,9 @@ export const UsersManagementScreen = () => {
               <SafeAreaView style={styles.modalContent} edges={['bottom']}>
                 <View style={styles.modalHeader}>
                   <Text style={styles.modalTitle}>
-                    {selectedUser ? 'Editar Usuario' : 'Nuevo Usuario'}
+                    {selectedUser ? (isFamilyEdit ? 'Editar cuenta familiar' : 'Editar Usuario') : isFamilyCreate ? 'Nueva familia' : 'Nuevo Usuario'}
                   </Text>
-                  <TouchableOpacity onPress={() => setShowModal(false)} disabled={saving}>
+                  <TouchableOpacity onPress={closeModal} disabled={blocked}>
                     <Text style={styles.closeButton}>✕</Text>
                   </TouchableOpacity>
                 </View>
@@ -404,52 +213,90 @@ export const UsersManagementScreen = () => {
                   keyboardShouldPersistTaps="handled"
                   keyboardDismissMode="on-drag"
                 >
-                  <View style={styles.inputGroup}>
+                  {!isFamilyCreate && <View style={styles.inputGroup}>
                     <Text style={styles.label}>Nombre Completo</Text>
                     <TextInput
                       style={styles.input}
                       placeholder="Ej: Juan Pérez"
                       placeholderTextColor="#999"
                       value={formData.displayName}
-                      onChangeText={(text) =>
-                        setFormData({ ...formData, displayName: text })
-                      }
+                      onChangeText={text => updateField('displayName', text)}
                       editable={!saving}
                     />
-                  </View>
+                  </View>}
 
-                  {!selectedUser && (
+                  {/* Roles: en alta, Familia o uno o varios roles de personal; en edición de cuentas con email, roles de personal */}
+                  {!isFamilyEdit && (
                     <View style={styles.inputGroup}>
-                      <Text style={styles.label}>Rol</Text>
-                      <View style={styles.roleButtons}>
-                        {['admin', 'preceptor', 'familia', 'equipo directivo', 'representante legal'].map((role) => (
-                          <TouchableOpacity
-                            key={role}
-                            style={[
-                              styles.roleButton,
-                              formData.role === role &&
-                                styles.roleButtonActive,
-                            ]}
-                            onPress={() =>
-                              setFormData({ ...formData, role: role as any })
-                            }
-                          >
-                            <Text
-                              style={[
-                                styles.roleButtonText,
-                                formData.role === role &&
-                                  styles.roleButtonActiveText,
-                              ]}
+                      <Text style={styles.label}>Roles</Text>
+                      {!selectedUser && (
+                        <>
+                          <View style={styles.roleButtons}>
+                            <TouchableOpacity
+                              style={[styles.roleButton, familyMode && styles.roleButtonActive]}
+                              disabled={blocked}
+                              onPress={chooseFamily}
+                              accessibilityRole="button"
+                              accessibilityState={{ selected: familyMode }}
                             >
-                              {getRoleLabel(role)}
+                              <Text style={[styles.roleButtonText, familyMode && styles.roleButtonActiveText]}>
+                                Familia
+                              </Text>
+                            </TouchableOpacity>
+                          </View>
+                          <Text style={styles.roleDivider}>o personal (podés elegir varios):</Text>
+                        </>
+                      )}
+                      <View style={styles.roleButtons}>
+                        {STAFF_ROLE_OPTIONS.map(role => {
+                          const selected = staffRoles.includes(role);
+                          return (
+                            <TouchableOpacity
+                              key={role}
+                              style={[styles.roleButton, selected && styles.roleButtonActive]}
+                              disabled={blocked}
+                              onPress={() => toggleStaffRole(role)}
+                              accessibilityRole="checkbox"
+                              accessibilityState={{ checked: selected }}
+                            >
+                              <Text style={[styles.roleButtonText, selected && styles.roleButtonActiveText]}>
+                                {selected ? '✓ ' : ''}{getRoleLabel(role)}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                        {familyChildren !== null && (
+                          <View style={[styles.roleButton, styles.roleButtonReadonly]} accessible accessibilityLabel={`Familia, tutor de ${familyChildren} alumnos`}>
+                            <Text style={[styles.roleButtonText, styles.roleButtonReadonlyText]}>
+                              Familia (tutor de {familyChildren} alumno/s)
                             </Text>
-                          </TouchableOpacity>
-                        ))}
+                          </View>
+                        )}
                       </View>
+                      {!isFamilyCreate && (
+                        <Text style={styles.roleHint}>
+                          {familyChildren !== null
+                            ? 'Familia se asigna sola al vincularlo como tutor; se quita desde Salas.'
+                            : 'Ingresa con su email. Familia se agrega sola si lo vinculás como tutor de un alumno.'}
+                        </Text>
+                      )}
                     </View>
                   )}
 
-                  {formData.role !== 'familia' && (
+                  {isFamilyCreate && (
+                    <FamilyForm
+                      onBusyChange={setFamilyBusy}
+                      onCreated={onFamilyCreated}
+                    />
+                  )}
+
+                  {isFamilyEdit && (
+                    <Text style={styles.familyNote}>
+                      Los alumnos y tutores vinculados se gestionan desde Salas. Si cambiás el DNI, la familia ingresa con el DNI nuevo.
+                    </Text>
+                  )}
+
+                  {!isFamilyCreate && !isFamilyEdit && (
                     <View style={styles.inputGroup}>
                       <Text style={styles.label}>Email</Text>
                       <TextInput
@@ -457,16 +304,33 @@ export const UsersManagementScreen = () => {
                         placeholder="usuario@institucion.com"
                         placeholderTextColor="#999"
                         value={formData.email}
-                        onChangeText={(text) =>
-                          setFormData({ ...formData, email: text })
-                        }
+                        onChangeText={text => updateField('email', text)}
                         editable={!saving}
                         keyboardType="email-address"
+                        autoCapitalize="none"
+                        autoCorrect={false}
                       />
                     </View>
                   )}
 
-                  {formData.role === 'familia' && (
+                  {/* DNI opcional: solo en alta de personal */}
+                  {!selectedUser && !isFamilyCreate && (
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.label}>DNI (opcional, para vincularlo como tutor)</Text>
+                      <TextInput
+                        style={styles.input}
+                        placeholder="Sin puntos"
+                        placeholderTextColor="#999"
+                        value={formData.dni}
+                        onChangeText={text => updateField('dni', onlyDigits(text))}
+                        editable={!saving}
+                        maxLength={8}
+                        keyboardType="number-pad"
+                      />
+                    </View>
+                  )}
+
+                  {isFamilyEdit && (
                     <View style={styles.inputGroup}>
                       <Text style={styles.label}>DNI</Text>
                       <TextInput
@@ -474,16 +338,15 @@ export const UsersManagementScreen = () => {
                         placeholder="12345678"
                         placeholderTextColor="#999"
                         value={formData.dni}
-                        onChangeText={(text) =>
-                          setFormData({ ...formData, dni: text })
-                        }
+                        onChangeText={text => updateField('dni', onlyDigits(text))}
                         editable={!saving}
-                        keyboardType="numeric"
+                        maxLength={8}
+                        keyboardType="number-pad"
                       />
                     </View>
                   )}
 
-                  <View style={styles.inputGroup}>
+                  {!isFamilyCreate && <View style={styles.inputGroup}>
                       <Text style={styles.label}>{selectedUser ? 'Nueva contraseña' : 'Contraseña'}</Text>
                       <View style={styles.passwordWrapper}>
                         <TextInput
@@ -491,7 +354,7 @@ export const UsersManagementScreen = () => {
                           placeholder={selectedUser ? 'Ingresá una nueva contraseña' : '••••••••'}
                           placeholderTextColor="#999"
                           value={formData.password}
-                          onChangeText={text => setFormData({ ...formData, password: text })}
+                          onChangeText={text => updateField('password', text)}
                           editable={!saving}
                           secureTextEntry={!showPassword}
                           autoCapitalize="none"
@@ -499,7 +362,7 @@ export const UsersManagementScreen = () => {
                         />
                         <TouchableOpacity
                           style={styles.passwordToggle}
-                          onPress={() => setShowPassword(visible => !visible)}
+                          onPress={toggleShowPassword}
                           disabled={saving}
                           accessibilityRole="button"
                           accessibilityLabel={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
@@ -512,9 +375,9 @@ export const UsersManagementScreen = () => {
                         </TouchableOpacity>
                       </View>
                       {selectedUser && <Text style={{ color: '#666', marginTop: 8 }}>Dejá este campo vacío para conservar la contraseña actual.</Text>}
-                    </View>
+                    </View>}
 
-                  <View
+                  {!isFamilyCreate && !isFamilyEdit && <View
                     style={[
                       styles.inputGroup,
                       {
@@ -534,31 +397,28 @@ export const UsersManagementScreen = () => {
                             : '#ccc',
                         },
                       ]}
-                      onPress={() =>
-                        setFormData({
-                          ...formData,
-                          isEnabled: !formData.isEnabled,
-                        })
-                      }
+                      onPress={() => updateField('isEnabled', !formData.isEnabled)}
                       disabled={saving}
                     >
                       <Text style={styles.toggleButtonText}>
                         {formData.isEnabled ? 'Activo' : 'Inactivo'}
                       </Text>
                     </TouchableOpacity>
-                  </View>
+                  </View>}
 
                 </ScrollView>
 
-                <TouchableOpacity
-                  style={[styles.saveButton, saving && { opacity: 0.6 }]}
-                  onPress={handleSaveUser}
-                  disabled={saving}
-                >
-                  <Text style={styles.saveButtonText}>
-                    {saving ? 'Guardando...' : 'Guardar'}
-                  </Text>
-                </TouchableOpacity>
+                {!isFamilyCreate && (
+                  <TouchableOpacity
+                    style={[styles.saveButton, saving && { opacity: 0.6 }]}
+                    onPress={handleSaveUser}
+                    disabled={saving}
+                  >
+                    <Text style={styles.saveButtonText}>
+                      {saving ? 'Guardando...' : 'Guardar'}
+                    </Text>
+                  </TouchableOpacity>
+                )}
               </SafeAreaView>
             </KeyboardAvoidingView>
           </SafeAreaView>

@@ -282,3 +282,24 @@
     display: none;
   }
 }
+
+.badge + .badge {
+  margin-left: 4px;
+}
+
+.badge-muted {
+  background-color: #95a5a6;
+}
+
+.badge-initial-password {
+  display: inline-block;
+  margin-left: 6px;
+  background-color: #f39c12;
+  color: white;
+}
+
+.action-hint {
+  color: #bbb;
+  padding: 0 8px;
+  cursor: help;
+}

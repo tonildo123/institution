@@ -2,7 +2,8 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut, type User as AuthUser } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import { auth, db } from '@/services/firebaseConfig';
-import { ADMIN_ROLES, type User } from '@/types/index';
+import type { User } from '@/types/index';
+import { hasRole, MANAGER_ROLES } from '@/utils/roles';
 
 interface AuthState {
   /** Usuario de la app con rol administrativo, o null. */
@@ -20,7 +21,7 @@ async function loadAdmin(account: AuthUser): Promise<User | null> {
   const snapshot = await getDoc(doc(db, 'users', account.uid));
   if (!snapshot.exists()) return null;
   const data = snapshot.data();
-  if (data.isEnabled !== true || !ADMIN_ROLES.includes(data.role)) return null;
+  if (data.isEnabled !== true || !hasRole(data, MANAGER_ROLES)) return null;
   return { ...data, id: snapshot.id } as User;
 }
 

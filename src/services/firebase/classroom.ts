@@ -38,6 +38,8 @@ export interface Classroom {
   cursoId?: string | null;
   cursoLabel?: string | null;
   targetUserIds?: string[];
+  /** Alumnos alcanzados: cada uno entrega una vez (lo puede hacer cualquier cuenta de su familia). */
+  targetStudentIds?: string[];
   deliveredCount: number;
   failedCount: number;
   totalUsers: number;
@@ -107,6 +109,7 @@ export const getAllClassroom = async (maxMessages: 30 | 100 = CLASSROOM_LIMIT, u
         cursoId: data.cursoId !== undefined ? data.cursoId : data.data?.cursoId || null,
         cursoLabel: data.cursoLabel !== undefined ? data.cursoLabel : data.data?.cursoLabel || null,
         targetUserIds: Array.isArray(data.targetUserIds) ? data.targetUserIds : [],
+        targetStudentIds: Array.isArray(data.targetStudentIds) ? data.targetStudentIds : [],
         deliveredCount: data.deliveredCount || 0,
         failedCount: data.failedCount || 0,
         totalUsers: data.totalUsers || 0,
@@ -150,6 +153,7 @@ export const getClassroom = async (id: string, userId?: string): Promise<Classro
       cursoId: data.cursoId !== undefined ? data.cursoId : data.data?.cursoId || null,
       cursoLabel: data.cursoLabel !== undefined ? data.cursoLabel : data.data?.cursoLabel || null,
       targetUserIds: Array.isArray(data.targetUserIds) ? data.targetUserIds : [],
+      targetStudentIds: Array.isArray(data.targetStudentIds) ? data.targetStudentIds : [],
       deliveredCount: data.deliveredCount || 0,
       failedCount: data.failedCount || 0,
       totalUsers: data.totalUsers || 0,

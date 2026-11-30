@@ -9,6 +9,7 @@ import {
   Timestamp,
 } from 'firebase/firestore';
 import { db } from './firebaseConfig';
+import { hasRole } from '@/utils/roles';
 import { UpdateUserData } from '@/types';
 
 export type SalaLevel = 'inicial' | 'primario' | 'secundario';
@@ -232,7 +233,7 @@ export const getSalaTeachers = async (level: SalaLevel, cursoId: string): Promis
 
 export const setTeacherInSala = async (level: SalaLevel, cursoId: string, userId: string, assigned: boolean): Promise<void> => {
   const teacher = await getDoc(doc(db, 'users', userId));
-  if (!teacher.exists() || teacher.data().role !== 'preceptor') throw new Error('El usuario debe tener rol docente.');
+  if (!teacher.exists() || !hasRole(teacher.data(), ['preceptor'])) throw new Error('El usuario debe tener rol docente.');
   const batch = writeBatch(db);
   batch.set(getSalaRef(level, cursoId), { level, teacherIds: assigned ? arrayUnion(userId) : arrayRemove(userId) }, { merge: true });
   await batch.commit();

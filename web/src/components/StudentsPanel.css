@@ -1,0 +1,65 @@
+.students-filters select,
+.students-filters input[type='search'] {
+  padding: 8px 12px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  font-size: 13px;
+  background: white;
+  color: #1a1a1a;
+}
+
+.students-filters input[type='search'] {
+  min-width: 220px;
+}
+
+.students-panel-card {
+  padding: 24px;
+}
+
+.tutor-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tutor-list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tutor-unlink {
+  border: none;
+  background: none;
+  color: #c62828;
+  cursor: pointer;
+  font-size: 12px;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+
+.tutor-unlink:hover:not(:disabled) {
+  background: #ffebee;
+}
+
+.tutor-unlink:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.students-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+@media (max-width: 768px) {
+  .students-filters input[type='search'] {
+    min-width: 0;
+    width: 100%;
+  }
+}

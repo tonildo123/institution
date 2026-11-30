@@ -130,6 +130,8 @@ export const styles = StyleSheet.create({
   saveButton: { backgroundColor: '#0c6b58', borderRadius: 8, padding: 14, alignItems: 'center' },
   saveButtonText: { color: '#fff', fontWeight: '600', fontSize: 16 },
   backButton: { padding: 16, alignItems: 'center' },
+  addStudentButton: { marginBottom: 16 },
+  studentGroup: { marginBottom: 12 },
 
   userItem: {
     flexDirection: 'row',

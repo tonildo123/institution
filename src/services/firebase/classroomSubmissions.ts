@@ -6,26 +6,27 @@ import { validateAudio, MAX_AUDIO_SIZE } from '../audioTypes';
 import { messageForError } from '@/utils/connectionErrors';
 
 export interface ClassroomSubmission {
-  id: string;
+  id: string;            // = studentId
+  studentId?: string;
   studentName: string;
+  submittedByName?: string;
   body: string;
   data?: Record<string, string>;
   createdAt: string;
 }
 
-/** Ruta de Storage de un adjunto de entrega: classroom-submissions/{uid}/{taskId}/{archivo}. */
-export function submissionPath(originalPath: string, taskId: string, uid: string): string {
+/** Ruta de Storage de un adjunto de entrega: classroom-submissions/{studentId}/{taskId}/{archivo}. */
+export function submissionPath(originalPath: string, taskId: string, studentId: string): string {
   const name = originalPath.split('/').pop() || 'archivo';
-  return `classroom-submissions/${uid}/${taskId}/${name}`;
+  return `classroom-submissions/${studentId}/${taskId}/${name}`;
 }
 
 /** Sube un adjunto ya seleccionado a la carpeta de la entrega y devuelve su URL y su nueva ruta. */
 export async function uploadSubmissionFile<T extends { path: string; contentType: string; size?: number; name?: string }>(
-  file: T, taskId: string, maxSize: number,
+  file: T, taskId: string, studentId: string, maxSize: number,
 ): Promise<{ url: string; file: T }> {
-  const uid = auth.currentUser?.uid;
-  if (!uid) throw new Error('Iniciá sesión para entregar la tarea.');
-  const moved = { ...file, path: submissionPath(file.path, taskId, uid) };
+  if (!auth.currentUser?.uid) throw new Error('Iniciá sesión para entregar la tarea.');
+  const moved = { ...file, path: submissionPath(file.path, taskId, studentId) };
   const url = await uploadMessageFile(moved as any, 'classroom-submissions', maxSize);
   return { url, file: moved };
 }
@@ -40,8 +41,8 @@ export function validateSubmissionAudio(file: { name: string; size: number }) {
   if (file.size > MAX_AUDIO_SIZE) throw new Error('El audio supera los 20 MB.');
 }
 
-/** Envía la entrega: una sola por alumno, dentro del plazo y del cupo (la validación final está en la función). */
-export async function submitClassroomTask(taskId: string, body: string, data: Record<string, string>): Promise<void> {
+/** Envía la entrega de un alumno: una sola por alumno, dentro del plazo y del cupo (la validación final está en la función). */
+export async function submitClassroomTask(taskId: string, studentId: string, body: string, data: Record<string, string>): Promise<void> {
   await auth.authStateReady();
   const account = auth.currentUser;
   if (!account) throw new Error('Iniciá sesión para entregar la tarea.');
@@ -51,7 +52,7 @@ export async function submitClassroomTask(taskId: string, body: string, data: Re
     response = await fetch(`https://us-central1-${auth.app.options.projectId}.cloudfunctions.net/submitClassroomTask`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ data: { taskId, body, data } }),
+      body: JSON.stringify({ data: { taskId, studentId, body, data } }),
     });
   } catch (error) {
     throw new Error(messageForError(error, 'No se pudo enviar la entrega. Intentá nuevamente.'));
@@ -62,9 +63,9 @@ export async function submitClassroomTask(taskId: string, body: string, data: Re
   }
 }
 
-/** La entrega propia del alumno, o null si todavía no entregó. */
-export async function getOwnSubmission(taskId: string, uid: string): Promise<ClassroomSubmission | null> {
-  const snapshot = await getDocFromServer(doc(db, 'classroom', taskId, 'submissions', uid));
+/** La entrega de un alumno de la familia, o null si todavía no entregó. */
+export async function getStudentSubmission(taskId: string, studentId: string): Promise<ClassroomSubmission | null> {
+  const snapshot = await getDocFromServer(doc(db, 'classroom', taskId, 'submissions', studentId));
   if (!snapshot.exists()) return null;
   return { id: snapshot.id, ...(snapshot.data() as Omit<ClassroomSubmission, 'id'>) };
 }

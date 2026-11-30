@@ -34,7 +34,7 @@ export interface ImageReport {
 
 export interface ReportOwner {
   displayName: string;
-  role: string;
+  role: string | string[];
   isEnabled: boolean;
 }
 
