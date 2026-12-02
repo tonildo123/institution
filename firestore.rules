@@ -100,7 +100,9 @@ service cloud.firestore {
       allow delete: if manager();
       allow update: if manager() || (enabled() && request.auth.uid == userId &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'photoURL', 'pushTokens', 'updatedAt', 'passwordChanged']) &&
-        request.resource.data.get('passwordChanged', true) == true);
+        // passwordChanged solo puede pasar a true; si no se toca, el resto de los campos se edita igual.
+        (!('passwordChanged' in request.resource.data.diff(resource.data).affectedKeys()) ||
+          request.resource.data.passwordChanged == true));
     }
     // Alumnos: los escriben solo las Cloud Functions de familias.
     match /alumnos/{studentId} {

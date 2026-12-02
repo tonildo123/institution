@@ -232,3 +232,11 @@ export const deleteUser = async (userId: string): Promise<void> => {
     throw new Error(error.message || 'Error deleting user');
   }
 };
+
+/**
+ * Habilita o deshabilita una cuenta (Auth + perfil) sin borrarla.
+ * Usa `adminSetUserEnabled`; no aplica a cuentas administrativas.
+ */
+export const setUserEnabled = async (userId: string, enabled: boolean): Promise<void> => {
+  await callFunction('adminSetUserEnabled', { uid: userId, enabled });
+};

@@ -42,6 +42,8 @@ export const UsersManagementScreen = () => {
     countFor,
     handleEdit,
     handleDelete,
+    handleToggleEnabled,
+    canToggleEnabled,
     showModal,
     openCreate,
     closeModal,
@@ -165,6 +167,17 @@ export const UsersManagementScreen = () => {
               >
                 <Text style={styles.actionButtonText}>✎</Text>
               </TouchableOpacity>
+              {canToggleEnabled(item) && (
+                <TouchableOpacity
+                  style={styles.actionButton}
+                  disabled={saving}
+                  accessibilityLabel={`${item.isEnabled ? 'Deshabilitar' : 'Habilitar'} ${item.displayName}`}
+                  accessibilityRole="button"
+                  onPress={() => handleToggleEnabled(item)}
+                >
+                  <Text style={styles.toggleIcon}>{item.isEnabled ? '🔒' : '🔓'}</Text>
+                </TouchableOpacity>
+              )}
               <TouchableOpacity
                 style={[styles.actionButton, styles.deleteButton]}
                 disabled={saving}

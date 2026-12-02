@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Instructivo KIT IMEP</title>
+<style>
+  :root {
+    --verde: #0c6b58;
+    --verde-claro: #e3f1ed;
+    --violeta: #5a4fbf;
+    --violeta-claro: #ecebfa;
+    --naranja: #e08a00;
+    --texto: #1f2a2e;
+    --gris: #5d6b70;
+    --borde: #dfe5e3;
+    --fondo: #ffffff;
+  }
+  @page { size: A4; margin: 14mm 12mm; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--fondo); color: var(--texto);
+    font: 15px/1.5 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  main { max-width: 1000px; margin: 0 auto; padding: 24px 16px; }
+  h1, h2, h3 { line-height: 1.2; margin: 0; }
+
+  /* Portada */
+  .portada { text-align: center; padding: 120px 0 80px; page-break-after: always; }
+  .portada .logo { display: inline-flex; gap: 6px; margin-bottom: 28px; }
+  .portada .logo span { width: 46px; height: 64px; display: grid; place-items: center; color: #fff; font-size: 34px; font-weight: 600; }
+  .portada h1 { font-size: 40px; color: var(--verde); }
+  .portada p { color: var(--gris); font-size: 18px; margin: 12px 0 0; }
+  .indice { margin: 56px auto 0; max-width: 460px; text-align: left; border: 1px solid var(--borde); border-radius: 14px; padding: 20px 26px; }
+  .indice h2 { font-size: 16px; color: var(--gris); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 10px; }
+  .indice ol { margin: 0; padding-left: 20px; font-size: 17px; }
+  .indice li { margin: 6px 0; }
+
+  /* Secciones */
+  section.rol { page-break-before: always; }
+  .cabecera { display: flex; align-items: center; gap: 14px; padding: 16px 20px; border-radius: 14px; color: #fff; margin-bottom: 18px; }
+  .cabecera .num { font-size: 30px; font-weight: 700; opacity: .85; }
+  .cabecera h2 { font-size: 26px; }
+  .cabecera p { margin: 2px 0 0; opacity: .9; }
+  .familia .cabecera { background: var(--verde); }
+  .docente .cabecera { background: var(--violeta); }
+  .directivo .cabecera { background: #b3261e; }
+  .general .cabecera { background: #37474f; }
+
+  h3 { font-size: 19px; margin: 22px 0 10px; color: var(--texto); }
+  .nota { background: var(--verde-claro); border-radius: 10px; padding: 10px 14px; margin: 10px 0 16px; }
+  .docente .nota { background: var(--violeta-claro); }
+
+  .pasos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .paso { break-inside: avoid; page-break-inside: avoid; border: 1px solid var(--borde); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; }
+  .paso img { width: 100%; max-width: 200px; align-self: center; border-radius: 18px; border: 1px solid var(--borde); }
+  .paso .t { display: flex; gap: 8px; margin-top: 10px; }
+  .paso .n { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--verde); color: #fff; font-size: 13px; font-weight: 700; display: grid; place-items: center; }
+  .docente .paso .n { background: var(--violeta); }
+  .directivo .paso .n { background: #b3261e; }
+  .paso p { margin: 0; font-size: 14px; }
+  h3 { break-after: avoid; page-break-after: avoid; }
+
+  ul.faq { padding-left: 20px; }
+  ul.faq li { margin: 8px 0; }
+
+  @media (max-width: 700px) {
+    .pasos { grid-template-columns: 1fr; }
+    .portada { padding: 48px 0; }
+    .portada h1 { font-size: 30px; }
+  }
+  @media print {
+    main { padding: 0; max-width: none; }
+    .pasos { grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    .paso { padding: 10px; }
+    .paso img { max-width: 150px; border-radius: 14px; }
+    .paso p { font-size: 12.5px; }
+    h3 { margin: 16px 0 8px; }
+  }
+</style>
+</head>
+<body>
+<main>
+
+<!-- Portada -->
+<div class="portada">
+  <div class="logo">
+    <span style="background:#d11b14">I</span><span style="background:#e39200">M</span><span style="background:#00883c">E</span><span style="background:#2c6ca8">P</span>
+  </div>
+  <h1>Instructivo de la app KIT IMEP</h1>
+  <p>Guía paso a paso para familias, docentes y equipo directivo</p>
+  <div class="indice">
+    <h2>Contenido</h2>
+    <ol>
+      <li>Ingreso a la app (todos)</li>
+      <li>Rol Familia</li>
+      <li>Rol Docente</li>
+      <li>Rol Directivo</li>
+      <li>Preguntas frecuentes</li>
+    </ol>
+  </div>
+</div>
+
+<!-- Ingreso -->
+<section class="rol general">
+  <div class="cabecera"><span class="num">1</span><div><h2>Ingreso a la app</h2><p>Igual para todos los usuarios</p></div></div>
+  <div class="nota">
+    <strong>Familias y alumnos:</strong> ingresan con su <strong>DNI</strong> (sin puntos).<br>
+    <strong>Docentes y directivos:</strong> ingresan con su <strong>email</strong>.<br>
+    La contraseña inicial la entrega la institución. Después se puede cambiar desde <em>Perfil → Cambiar contraseña</em>.
+  </div>
+  <div class="pasos">
+    <div class="paso"><img src="img/01-login.png" alt="Pantalla de inicio de sesión"><div class="t"><span class="n">1</span><p>Abrí la app. Vas a ver la pantalla de inicio de sesión.</p></div></div>
+    <div class="paso"><img src="img/02-login-familia.png" alt="Ingreso con DNI"><div class="t"><span class="n">2</span><p>Escribí tu DNI (o tu email si sos docente o directivo) y tu contraseña. Tocá <strong>INICIAR SESIÓN</strong>.</p></div></div>
+    <div class="paso"><img src="img/cerrar-sesion.png" alt="Cerrar sesión"><div class="t"><span class="n">3</span><p>Para salir: <strong>Perfil → Cerrar sesión</strong> y confirmá.</p></div></div>
+  </div>
+</section>
+
+<!-- Familia -->
+<section class="rol familia">
+  <div class="cabecera"><span class="num">2</span><div><h2>Rol Familia</h2><p>Tutores y alumnos con cuenta propia</p></div></div>
+  <div class="nota">Cualquier tutor del alumno ve lo mismo: los mensajes y las tareas que le envían a su hijo o hija. Cada tutor entra con su propio DNI. Las notificaciones llegan al celular aunque la app esté cerrada.</div>
+
+  <h3>Leer mensajes</h3>
+  <div class="pasos">
+    <div class="paso"><img src="img/f-mensajes.png" alt="Bandeja de mensajes"><div class="t"><span class="n">1</span><p>Al entrar ves la pestaña <strong>Mensajes</strong> con los comunicados recibidos. La etiqueta indica el nivel y la sala.</p></div></div>
+    <div class="paso"><img src="img/f-mensaje-detalle.png" alt="Detalle del mensaje"><div class="t"><span class="n">2</span><p>Tocá un mensaje para leerlo completo. Con la flecha volvés a la lista.</p></div></div>
+  </div>
+
+  <h3>Ver y entregar tareas (Aula Kit)</h3>
+  <div class="pasos">
+    <div class="paso"><img src="img/f-aulakit.png" alt="Lista de Aula Kit"><div class="t"><span class="n">3</span><p>Arriba, tocá <strong>Aula Kit</strong> para ver las tareas y publicaciones del curso.</p></div></div>
+    <div class="paso"><img src="img/f-tarea-detalle.png" alt="Detalle de la tarea"><div class="t"><span class="n">4</span><p>Abrí la tarea. Debajo aparece <strong>Tu entrega</strong>.</p></div></div>
+    <div class="paso"><img src="img/f-tarea-respuesta.png" alt="Escribir la respuesta"><div class="t"><span class="n">5</span><p>Escribí la respuesta. Con <strong>+</strong> podés adjuntar fotos o archivos. Tocá <strong>Entregar tarea</strong>.</p></div></div>
+    <div class="paso"><img src="img/f-tarea-enviada.png" alt="Entrega enviada"><div class="t"><span class="n">6</span><p>La app confirma <strong>Entrega enviada</strong>.</p></div></div>
+    <div class="paso"><img src="img/f-tarea-entregada.png" alt="Entrega registrada"><div class="t"><span class="n">7</span><p>La entrega queda guardada a nombre del alumno, con quién la envió y la fecha. Solo la ven su familia, la docente y la dirección.</p></div></div>
+  </div>
+
+  <h3>Perfil</h3>
+  <div class="pasos">
+    <div class="paso"><img src="img/f-perfil.png" alt="Perfil de familia"><div class="t"><span class="n">8</span><p>En <strong>Perfil</strong> ves tus datos, tu DNI y el curso de tu hijo o hija.</p></div></div>
+    <div class="paso"><img src="img/f-perfil-cuenta.png" alt="Opciones de la cuenta"><div class="t"><span class="n">9</span><p>Desde acá podés cambiar la contraseña, activar el ingreso con huella o rostro, reportar un problema o cerrar sesión.</p></div></div>
+  </div>
+</section>
+
+<!-- Docente -->
+<section class="rol docente">
+  <div class="cabecera"><span class="num">3</span><div><h2>Rol Docente</h2><p>Enviar mensajes y tareas a tus salas</p></div></div>
+  <div class="nota">Solo podés enviar a las salas o cursos que te asignó la dirección. Lo que envíes les llega a todas las familias de esos alumnos, con notificación al celular.</div>
+
+  <h3>Enviar un mensaje</h3>
+  <div class="pasos">
+    <div class="paso"><img src="img/d-login.png" alt="Ingreso del docente"><div class="t"><span class="n">1</span><p>Ingresá con tu <strong>email</strong> y contraseña.</p></div></div>
+    <div class="paso"><img src="img/d-mensaje-completo.png" alt="Mensaje completo"><div class="t"><span class="n">2</span><p>En <strong>Mensaje → Mensajes</strong> elegí la sala, escribí el título y el contenido. Con <strong>+</strong> adjuntás archivos.</p></div></div>
+    <div class="paso"><img src="img/d-mensaje-enviado.png" alt="Mensaje enviado"><div class="t"><span class="n">3</span><p>Tocá <strong>Enviar</strong>. La app confirma <strong>Mensaje enviado</strong>.</p></div></div>
+  </div>
+
+  <h3>Publicar una tarea en Aula Kit</h3>
+  <div class="pasos">
+    <div class="paso"><img src="img/d-aulakit-nuevo.png" alt="Nueva publicación de Aula Kit"><div class="t"><span class="n">4</span><p>Tocá <strong>Aula Kit</strong> arriba. Elegí el nivel y la sala.</p></div></div>
+    <div class="paso"><img src="img/d-aulakit-completo.png" alt="Tarea completa"><div class="t"><span class="n">5</span><p>Escribí el título y la consigna, y tocá <strong>Publicar en Aula Kit</strong>.</p></div></div>
+    <div class="paso"><img src="img/d-historial-aulakit.png" alt="Historial de Aula Kit"><div class="t"><span class="n">6</span><p>En <strong>Historial → Aula Kit</strong> ves tus publicaciones. Abrí una para ver las entregas de los alumnos.</p></div></div>
+  </div>
+
+  <h3>Historial y perfil</h3>
+  <div class="pasos">
+    <div class="paso"><img src="img/d-historial.png" alt="Historial de mensajes"><div class="t"><span class="n">7</span><p>En <strong>Historial → Mensajes</strong> están todos los mensajes que enviaste. Con la lupa buscás.</p></div></div>
+    <div class="paso"><img src="img/d-perfil.png" alt="Perfil del docente"><div class="t"><span class="n">8</span><p>En <strong>Perfil</strong> ves tus datos y podés cambiar la contraseña o cerrar sesión.</p></div></div>
+  </div>
+</section>
+
+<!-- Directivo -->
+<section class="rol directivo">
+  <div class="cabecera"><span class="num">4</span><div><h2>Rol Directivo</h2><p>Comunicación institucional y gestión de usuarios</p></div></div>
+  <div class="nota" style="background:#fbe9e7">El equipo directivo puede enviar a toda la institución, a un nivel, a un turno o a una sala, y además administra salas, alumnos, familias y docentes.</div>
+
+  <h3>Enviar comunicados</h3>
+  <div class="pasos">
+    <div class="paso"><img src="img/a-login.png" alt="Ingreso del directivo"><div class="t"><span class="n">1</span><p>Ingresá con tu <strong>email</strong> y contraseña.</p></div></div>
+    <div class="paso"><img src="img/a-mensaje-niveles.png" alt="Elegir destinatario"><div class="t"><span class="n">2</span><p>En <strong>Mensaje</strong> elegí el destinatario: un nivel o <strong>TODOS</strong>.</p></div></div>
+    <div class="paso"><img src="img/a-mensaje-salas.png" alt="Elegir sala o turno"><div class="t"><span class="n">3</span><p>Dentro de un nivel podés elegir todo el nivel, un turno o una sala. Después escribís el mensaje y tocás <strong>Enviar</strong>.</p></div></div>
+  </div>
+
+  <h3>Salas: alumnos, familias y docentes</h3>
+  <div class="pasos">
+    <div class="paso"><img src="img/a-salas-inicial.png" alt="Lista de salas"><div class="t"><span class="n">4</span><p>En <strong>Salas</strong> abrí un nivel y tocá la sala o curso.</p></div></div>
+    <div class="paso"><img src="img/a-sala-detalle.png" alt="Detalle de la sala"><div class="t"><span class="n">5</span><p>Ves los docentes asignados (buscás y agregás o quitás) y los alumnos con sus tutores. El lápiz edita al alumno.</p></div></div>
+    <div class="paso"><img src="img/a-agregar-alumno.png" alt="Agregar alumno"><div class="t"><span class="n">6</span><p><strong>+ Agregar alumno</strong>: nombre y DNI del alumno y al menos un tutor con su DNI. Si el tutor ya tiene cuenta (por otro hijo), se vincula sin cambiar su contraseña.</p></div></div>
+  </div>
+
+  <h3>Usuarios</h3>
+  <div class="pasos">
+    <div class="paso"><img src="img/a-usuarios.png" alt="Gestión de usuarios"><div class="t"><span class="n">7</span><p>En <strong>Usuarios</strong> buscás a cualquier persona. Iconos: ✎ editar, 🔒 deshabilitar, 🗑 eliminar.</p></div></div>
+    <div class="paso"><img src="img/a-deshabilitar.png" alt="Deshabilitar cuenta"><div class="t"><span class="n">8</span><p><strong>Deshabilitar</strong> bloquea el ingreso sin borrar nada. Con 🔓 se vuelve a habilitar.</p></div></div>
+    <div class="paso"><img src="img/a-nuevo-personal.png" alt="Nuevo usuario del personal"><div class="t"><span class="n">9</span><p><strong>+ Agregar</strong>: para personal elegí uno o varios roles, email y contraseña. Con <strong>Familia</strong> se carga un alumno con sus tutores.</p></div></div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section class="rol general">
+  <div class="cabecera"><span class="num">5</span><div><h2>Preguntas frecuentes</h2></div></div>
+  <ul class="faq">
+    <li><strong>Tengo dos hijos en la escuela, ¿necesito dos cuentas?</strong> No. Con tu DNI ves los mensajes y tareas de todos tus hijos.</li>
+    <li><strong>¿Los dos tutores ven lo mismo?</strong> Sí. Cada uno entra con su DNI y ve los mismos mensajes y tareas del alumno.</li>
+    <li><strong>No me llegan las notificaciones.</strong> Revisá que la app tenga permiso de notificaciones en el celular y volvé a iniciar sesión.</li>
+    <li><strong>Olvidé la contraseña.</strong> Pedila a la institución: desde administración te asignan una nueva.</li>
+    <li><strong>¿Un docente que también es padre necesita otra cuenta?</strong> No. La dirección lo vincula como tutor por DNI y, al entrar con su email, la app le pregunta con qué rol ingresar.</li>
+    <li><strong>¿Se pueden hacer capturas de pantalla?</strong> En Android la app las bloquea. En iPhone no se pueden bloquear, pero la app oculta el contenido al cambiar de aplicación o grabar la pantalla.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

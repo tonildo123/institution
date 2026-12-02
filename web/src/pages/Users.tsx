@@ -31,6 +31,7 @@ const Users = () => {
     createFamily,
     updateUserData,
     deleteUserData,
+    toggleUserEnabled,
     selectUser,
     setFilter,
     setError,
@@ -189,6 +190,7 @@ const Users = () => {
               selectedUser={selectedUser}
               onSelectUser={handleSelectUser}
               onDeleteUser={deleteUserData}
+              onToggleEnabled={toggleUserEnabled}
               isLoading={isLoading}
               filter={filter}
               onFilterChange={setFilter}

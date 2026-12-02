@@ -221,6 +221,35 @@ export const useUsersManagementLogic = () => {
     ]);
   };
 
+  /** Habilita o deshabilita la cuenta (Auth + perfil) sin borrarla. No aplica a cuentas administrativas. */
+  const handleToggleEnabled = (user: User) => {
+    const enabled = !user.isEnabled;
+    Alert.alert(
+      enabled ? 'Habilitar cuenta' : 'Deshabilitar cuenta',
+      enabled
+        ? `¿Habilitar a ${user.displayName}?`
+        : `¿Deshabilitar a ${user.displayName}? No podrá ingresar a la app hasta que la habilites de nuevo. No se borra nada.`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: enabled ? 'Habilitar' : 'Deshabilitar',
+          style: enabled ? 'default' : 'destructive',
+          onPress: async () => {
+            try {
+              setSaving(true);
+              await callFunction('adminSetUserEnabled', { uid: user.id, enabled });
+              setUsers(current => current.map(u => (u.id === user.id ? { ...u, isEnabled: enabled } : u)));
+            } catch (error: any) {
+              Alert.alert('Error', error?.message || 'No se pudo cambiar el estado de la cuenta');
+            } finally {
+              setSaving(false);
+            }
+          },
+        },
+      ],
+    );
+  };
+
   /** Cuentas solo familiares: nunca se escribe el perfil desde el cliente; todo pasa por Cloud Functions. */
   const handleSaveFamilyAccount = async (user: User) => {
     const displayName = formData.displayName.trim().replace(/\s+/g, ' ');
@@ -390,6 +419,8 @@ export const useUsersManagementLogic = () => {
     countFor,
     handleEdit,
     handleDelete,
+    handleToggleEnabled,
+    canToggleEnabled: (user: User) => !hasRole(user, MANAGER_ROLES),
 
     // Modal / formulario
     showModal,

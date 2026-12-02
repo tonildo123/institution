@@ -31,6 +31,7 @@ interface UseUsersReturn {
   createFamily: (input: CreateFamilyInput) => Promise<boolean>;
   updateUserData: (userId: string, data: UpdateUserData) => Promise<boolean>;
   deleteUserData: (userId: string) => Promise<boolean>;
+  toggleUserEnabled: (userId: string) => Promise<boolean>;
   selectUser: (user: User | null) => void;
   setFilter: (filter: UserRole | 'all') => void;
   setError: (message: string | null) => void;
@@ -205,6 +206,26 @@ export const useUsers = (): UseUsersReturn => {
     }
   }, [users]);
 
+  const toggleUserEnabled = useCallback(async (userId: string): Promise<boolean> => {
+    const target = users.find(u => u.id === userId);
+    if (!target) return false;
+    const enabled = !target.isEnabled;
+    try {
+      setIsLoading(true);
+      setError(null);
+      await usersService.setUserEnabled(userId, enabled);
+      setUsers(current => current.map(u => (u.id === userId ? { ...u, isEnabled: enabled, updatedAt: new Date() } : u)));
+      setSelectedUser(current => (current?.id === userId ? { ...current, isEnabled: enabled } : current));
+      setSuccess(`Usuario "${target.displayName}" ${enabled ? 'habilitado' : 'deshabilitado'}`);
+      return true;
+    } catch (err: any) {
+      setError(err.message || 'No se pudo cambiar el estado del usuario');
+      return false;
+    } finally {
+      setIsLoading(false);
+    }
+  }, [users]);
+
   const selectUser = useCallback((user: User | null) => {
     setSelectedUser(user);
   }, []);
@@ -222,6 +243,7 @@ export const useUsers = (): UseUsersReturn => {
     createFamily,
     updateUserData,
     deleteUserData,
+    toggleUserEnabled,
     selectUser,
     setFilter,
     setError,

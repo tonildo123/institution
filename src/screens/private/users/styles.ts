@@ -39,6 +39,7 @@ export const styles = StyleSheet.create({
   actionButton: { width: 36, height: 36, borderRadius: 10, backgroundColor: '#F5F4F2', justifyContent: 'center', alignItems: 'center' },
   deleteButton: { backgroundColor: '#F5F4F2' },
   actionButtonText: { fontSize: 22, color: '#536073' },
+  toggleIcon: { fontSize: 16 },
   trashLid: { width: 12, height: 2, backgroundColor: '#D92323', marginBottom: 2 },
   trashBody: { width: 8, height: 10, borderWidth: 1.3, borderColor: '#D92323', borderBottomLeftRadius: 2, borderBottomRightRadius: 2, alignSelf: 'center' },
 

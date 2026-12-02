@@ -43,7 +43,6 @@ export const APP_INFO = {
 export const ROUTES = {
   // Public
   LOGIN: 'Login',
-  REGISTER: 'Register',
   FORGOT_PASSWORD: 'ForgotPassword',
 
   // Private

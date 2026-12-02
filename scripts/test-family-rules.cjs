@@ -41,6 +41,8 @@ add('nadie crea perfiles desde el cliente (propio)', { uid: 'nuevo', actor: fami
 // Edición propia.
 add('marca contraseña cambiada', { uid: 'tutor', actor: family, method: 'update', path: 'users/tutor', data: self, after: { ...self, passwordChanged: true }, expectation: 'ALLOW' });
 add('no vuelve a pedir el cambio por su cuenta', { uid: 'tutor', actor: family, method: 'update', path: 'users/tutor', data: { ...self, passwordChanged: true }, after: self, expectation: 'DENY' });
+add('con clave inicial guarda su token push', { uid: 'tutor', actor: family, method: 'update', path: 'users/tutor', data: self, after: { ...self, pushTokens: [{ token: 't', savedAt: 'x' }] }, expectation: 'ALLOW' });
+add('con clave inicial cambia su foto', { uid: 'tutor', actor: family, method: 'update', path: 'users/tutor', data: self, after: { ...self, photoURL: 'https://x' }, expectation: 'ALLOW' });
 add('no cambia su rol', { uid: 'tutor', actor: family, method: 'update', path: 'users/tutor', data: self, after: { ...self, role: 'admin' }, expectation: 'DENY' });
 add('no cambia su DNI', { uid: 'tutor', actor: family, method: 'update', path: 'users/tutor', data: self, after: { ...self, dni: '1' }, expectation: 'DENY' });
 add('no se agrega alumnos', { uid: 'tutor', actor: family, method: 'update', path: 'users/tutor', data: self, after: { ...self, studentIds: ['x'] }, expectation: 'DENY' });

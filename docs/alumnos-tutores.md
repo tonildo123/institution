@@ -68,6 +68,11 @@ alumno, así ve el historial. La regla de lectura (`participant()`) no cambia.
 - Las cuentas creadas con la contraseña inicial (`Pass1234`) y las que reciben una contraseña nueva desde
   administración quedan con `passwordChanged: false`.
 
+## Deshabilitar cuentas
+Cualquier cuenta que no sea administrativa (familia, alumno con acceso propio, docente) se puede deshabilitar
+sin borrarla desde la lista de usuarios (panel web 🔒/🔓 y app). Usa `adminSetUserEnabled`: desactiva el acceso
+en Auth y marca `isEnabled: false`; se revierte igual. Las cuentas administrativas no se bloquean desde ahí.
+
 ## Cloud Functions
 | Función | Qué hace |
 |---|---|
@@ -81,3 +86,4 @@ alumno, así ve el historial. La regla de lectura (`participant()`) no cambia.
 - `scripts/excel-to-families.py` — convierte los Excel a JSON (fuera del repo: contiene DNIs).
 - `functions/scripts/import-families.mjs` — carga el JSON. Sin `--apply` solo muestra lo que haría.
 - `functions/scripts/delete-family-users.mjs` — borra todas las cuentas `familia`. Sin `--apply` solo lista.
+- `functions/scripts/repair-families.mjs` — después de una carga cortada: borra accesos huérfanos y recalcula cursos y cuentas.

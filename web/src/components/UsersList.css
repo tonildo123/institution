@@ -211,6 +211,10 @@
   background: #e3f2fd;
 }
 
+.action-btn.toggle-btn:hover:not(:disabled) {
+  background: #fff8e1;
+}
+
 .action-btn.delete-btn:hover:not(:disabled) {
   background: #ffebee;
 }

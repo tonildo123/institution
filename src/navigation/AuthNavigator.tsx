@@ -1,7 +1,6 @@
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import LoginScreen from '@/screens/public/auth/login/LoginScreen';
-import RegisterScreen from '@/screens/public/auth/register/RegisterScreen';
 import ForgotPasswordScreen from '@/screens/public/auth/forgot-password/ForgotPasswordScreen';
 
 /**
@@ -11,7 +10,6 @@ import ForgotPasswordScreen from '@/screens/public/auth/forgot-password/ForgotPa
 
 export type AuthStackParamList = {
   Login: undefined;
-  Register: undefined;
   ForgotPassword: undefined;
 };
 
@@ -30,14 +28,6 @@ export const AuthNavigator = () => {
         component={LoginScreen}
         options={{
           title: 'Iniciar Sesión',
-        }}
-      />
-
-      <Stack.Screen
-        name="Register"
-        component={RegisterScreen}
-        options={{
-          title: 'Crear Cuenta',
         }}
       />
 

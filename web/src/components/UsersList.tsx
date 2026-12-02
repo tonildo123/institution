@@ -1,6 +1,6 @@
 import React from 'react';
 import type { User, UserRole } from '@/types/index';
-import { isFamily, rolesOf } from '@/utils/roles';
+import { hasRole, isFamily, MANAGER_ROLES, rolesOf } from '@/utils/roles';
 import './UsersList.css';
 
 interface UsersListProps {
@@ -8,6 +8,7 @@ interface UsersListProps {
   selectedUser: User | null;
   onSelectUser: (user: User) => void;
   onDeleteUser: (userId: string) => void;
+  onToggleEnabled?: (userId: string) => void;
   isLoading?: boolean;
   filter?: UserRole | 'all';
   onFilterChange?: (filter: UserRole | 'all') => void;
@@ -17,7 +18,7 @@ interface UsersListProps {
  * Lista de usuarios
  * - Tabla con datos de usuarios
  * - Filtrado por rol
- * - Acciones: editar, eliminar
+ * - Acciones: editar, habilitar/deshabilitar, eliminar
  */
 
 const UsersList: React.FC<UsersListProps> = ({
@@ -25,6 +26,7 @@ const UsersList: React.FC<UsersListProps> = ({
   selectedUser,
   onSelectUser,
   onDeleteUser,
+  onToggleEnabled,
   isLoading = false,
   filter = 'all',
   onFilterChange,
@@ -166,6 +168,22 @@ const UsersList: React.FC<UsersListProps> = ({
                     >
                       ✏️
                     </button>
+                    {onToggleEnabled && !hasRole(user, MANAGER_ROLES) && (
+                      <button
+                        className="action-btn toggle-btn"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const question = user.isEnabled
+                            ? `¿Deshabilitar a ${user.displayName}? No podrá ingresar a la app hasta que la habilites de nuevo. No se borra nada.`
+                            : `¿Habilitar a ${user.displayName}?`;
+                          if (window.confirm(question)) onToggleEnabled(user.id);
+                        }}
+                        disabled={isLoading}
+                        title={user.isEnabled ? 'Deshabilitar cuenta' : 'Habilitar cuenta'}
+                      >
+                        {user.isEnabled ? '🔒' : '🔓'}
+                      </button>
+                    )}
                     {isFamily(user) ? (
                       <span
                         className="action-hint"
